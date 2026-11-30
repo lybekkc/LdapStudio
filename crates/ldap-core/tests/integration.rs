@@ -102,10 +102,19 @@ async fn crud_search_and_schema() {
     assert_eq!(children.nodes.len(), 1);
 
     let page = c
-        .search_page(&base, "(mail=a@example.org)", "sub", 100, true, None, None, None, None)
+        .search_page(&base, "(mail=a@example.org)", "sub", 100, true, None, None, None, None, None)
         .await
         .expect("search");
     assert!(page.entries.iter().any(|e| e.dn.eq_ignore_ascii_case(&user)));
+    assert_eq!(page.sorted, None);
+
+    // Non-critical sort control must never fail the search, even if unsupported.
+    let sorted = c
+        .search_page(&base, "(objectClass=*)", "sub", 100, true, None, None, None, None, Some(("cn", true)))
+        .await
+        .expect("sorted search");
+    assert!(sorted.sorted.is_some());
+    assert!(!sorted.entries.is_empty());
 
     c.rename_entry(&user, "cn=Renamed", true, None).await.expect("rename");
     let renamed = format!("cn=Renamed,{ou}");

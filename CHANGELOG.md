@@ -12,6 +12,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - When editing a saved profile the password field may be left blank to keep the stored password
 
 ### Added
+- **Large result sets** — search results are virtualized (smooth with 100k+ entries) and the next page loads automatically when scrolling to the end; new sort selector uses the server-side sort control (RFC 2891) and falls back to local sorting when the server does not support it
 - **Faster startup** — vendor libraries split into cacheable chunks; Schema, Compare, LDIF/CSV export and Help are loaded on demand (initial app chunk 1.9 MB → 170 kB, xlsx no longer loaded at startup)
 - **Security & status view** — new tab in entry details that interprets account state for OpenLDAP ppolicy, 389-DS/RHDS and Active Directory (locked / disabled / must change password, failed logins, expiry, with dates), offers one-click Unlock / Lock / Enable / Disable / Force password change (with undo), lists group memberships, parses `aci` and `olcAccess` rules into readable allow/deny rows, and shows entry metadata (created/modified by/at, UUID, …)
 - **Bulk modify** — select search results (shift-click for ranges) and add / replace / delete attribute values on all of them at once; supports per-entry `{{attr}}` placeholders, skips changes that are already in place, shows a per-entry plan and LDIF preview before applying, can be stopped mid-run, and records an undo entry for every modified entry

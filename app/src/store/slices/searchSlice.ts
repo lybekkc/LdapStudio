@@ -4,6 +4,7 @@ import { isConnectionError } from "../connection";
 import { loadProfileSearches, saveProfileSearches } from "../persistence";
 import { broadcast } from "../sync";
 import type { SliceCreator } from "./types";
+import { sortEntries, type SearchSort } from "../../utils/searchSort";
 
 export interface SearchSlice {
   searchResults: LdapEntry[];
@@ -12,6 +13,10 @@ export interface SearchSlice {
   searchPage: number;
   searchTotal: number;
   searchError: string | null;
+  searchSort: SearchSort | null;
+  /** True when the server did not sort and results were sorted locally (loaded pages only) */
+  searchSortedLocally: boolean;
+  setSearchSort: (sort: SearchSort | null) => Promise<void>;
   // last search params (needed for next-page calls)
   _lastBase:   string;
   _lastFilter: string;
@@ -34,6 +39,8 @@ export const createSearchSlice: SliceCreator<SearchSlice> = (set, get) => ({
   searchPage: 0,
   searchTotal: 0,
   searchError: null,
+  searchSort: null,
+  searchSortedLocally: false,
   _lastBase: "", _lastFilter: "", _lastScope: "sub", _lastOpts: undefined,
   savedSearches: [],
 
@@ -41,11 +48,15 @@ export const createSearchSlice: SliceCreator<SearchSlice> = (set, get) => ({
   runSearch: async (base, filter, scope, opts?) => {
     const t0 = Date.now();
     set({ searchLoading: true, searchResults: [], searchHasMore: false,
-          searchPage: 0, searchTotal: 0, searchError: null,
+          searchPage: 0, searchTotal: 0, searchError: null, searchSortedLocally: false,
           _lastBase: base, _lastFilter: filter, _lastScope: scope, _lastOpts: opts });
     try {
-      const r = await api.searchPage(base, filter, scope, get().pageSize, opts);
-      set({ searchResults: r.entries, searchHasMore: r.hasMore,
+      const sort = get().searchSort;
+      const r = await api.searchPage(base, filter, scope, get().pageSize, withSort(opts, sort));
+      const local = !!sort && r.sorted !== true;
+      set({ searchResults: local ? sortEntries(r.entries, sort!) : r.entries,
+            searchSortedLocally: local,
+            searchHasMore: r.hasMore,
             searchPage: r.page, searchTotal: r.total });
       get().addSearchLog({
         id: crypto.randomUUID(), timestamp: new Date().toISOString(),
@@ -73,9 +84,13 @@ export const createSearchSlice: SliceCreator<SearchSlice> = (set, get) => ({
     if (!base) return;
     set({ searchLoading: true });
     try {
-      const r = await api.searchNextPage(base, filter, scope, pageSize, opts);
+      const sort = get().searchSort;
+      const r = await api.searchNextPage(base, filter, scope, pageSize, withSort(opts, sort));
+      const merged = [...searchResults, ...r.entries];
+      const local = !!sort && r.sorted !== true;
       set({
-        searchResults: [...searchResults, ...r.entries],
+        searchResults: local ? sortEntries(merged, sort!) : merged,
+        searchSortedLocally: local,
         searchHasMore: r.hasMore,
         searchPage:    r.page,
         searchTotal:   r.total,
@@ -85,6 +100,12 @@ export const createSearchSlice: SliceCreator<SearchSlice> = (set, get) => ({
     } finally {
       set({ searchLoading: false });
     }
+  },
+
+  setSearchSort: async (sort) => {
+    set({ searchSort: sort });
+    const { _lastBase, _lastFilter, _lastScope, _lastOpts } = get();
+    if (_lastBase) await get().runSearch(_lastBase, _lastFilter, _lastScope, _lastOpts);
   },
 
   cancelSearch: async () => {
@@ -113,3 +134,8 @@ export const createSearchSlice: SliceCreator<SearchSlice> = (set, get) => ({
     broadcast("searches", profileId);
   },
 });
+
+function withSort(opts: SearchRunOptions | undefined, sort: SearchSort | null): SearchRunOptions | undefined {
+  if (!sort) return opts;
+  return { ...opts, sortBy: sort.attr, sortDesc: sort.desc };
+}

@@ -29,6 +29,9 @@ export const searchPage = (
     sizeLimit: opts?.countLimit ?? undefined,
     timeLimit: opts?.timeLimit ?? undefined,
     deref: opts?.deref ?? undefined,
+    // DN is not an attribute; servers cannot sort on it.
+    sortBy: opts?.sortBy && opts.sortBy.toLowerCase() !== "dn" ? opts.sortBy : undefined,
+    sortDesc: opts?.sortDesc ?? undefined,
   });
 };
 
@@ -43,6 +46,9 @@ export const searchNextPage = (
     sizeLimit: opts?.countLimit ?? undefined,
     timeLimit: opts?.timeLimit ?? undefined,
     deref: opts?.deref ?? undefined,
+    // DN is not an attribute; servers cannot sort on it.
+    sortBy: opts?.sortBy && opts.sortBy.toLowerCase() !== "dn" ? opts.sortBy : undefined,
+    sortDesc: opts?.sortDesc ?? undefined,
   });
 };
 

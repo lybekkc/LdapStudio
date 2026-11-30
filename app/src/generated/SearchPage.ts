@@ -16,4 +16,9 @@ page: number,
 /**
  * Total entries fetched so far
  */
-total: number, };
+total: number, 
+/**
+ * Server-side sort outcome: `None` = not requested, `Some(false)` = server
+ * ignored or rejected the sort control (caller should sort locally).
+ */
+sorted: boolean | null, };

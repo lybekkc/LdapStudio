@@ -523,6 +523,7 @@ impl LdapClient {
         size_limit: Option<i32>,
         time_limit: Option<i32>,
         deref: Option<&str>,
+        sort: Option<(&str, bool)>,
     ) -> Result<SearchPage, LdapError> {
         if reset {
             self.page_cookie = vec![];
@@ -532,7 +533,7 @@ impl LdapClient {
 
         // If no cookie and not first page, we're done
         if !reset && self.page_cookie.is_empty() {
-            return Ok(SearchPage { entries: vec![], has_more: false, page: self.page_num, total: self.page_total });
+            return Ok(SearchPage { entries: vec![], has_more: false, page: self.page_num, total: self.page_total, sorted: None });
         }
 
         let ldap_scope = match scope {
@@ -570,8 +571,12 @@ impl LdapClient {
             .deref(deref_aliases);
 
         // ldap3 search returns ldap3::SearchResult (tuple struct)
+        let mut ctrls = vec![pr_ctrl];
+        if let Some((attr, reverse)) = sort {
+            ctrls.push(crate::controls::sort_request(attr, reverse));
+        }
         let sr = self.ldap
-            .with_controls(vec![pr_ctrl])
+            .with_controls(ctrls)
             .with_search_options(search_opts)
             .search(base, ldap_scope, filter, attr_list)
             .await?;
@@ -591,6 +596,14 @@ impl LdapClient {
             .find(|c| matches!(c.0, Some(ControlType::PagedResults)))
             .map(|c| c.1.parse::<PagedResults>().cookie)
             .unwrap_or_default();
+
+        let sorted = sort.map(|_| {
+            ldap_result.ctrls.iter()
+                .find(|c| c.1.ctype == crate::controls::SORT_RESPONSE_OID)
+                .and_then(|c| c.1.val.as_deref())
+                .and_then(crate::controls::decode_sort_result)
+                == Some(0)
+        });
 
         let entries: Vec<LdapEntry> = sr.0
             .into_iter()
@@ -619,6 +632,7 @@ impl LdapClient {
             has_more,
             page:  self.page_num,
             total: self.page_total,
+            sorted,
         })
     }
 

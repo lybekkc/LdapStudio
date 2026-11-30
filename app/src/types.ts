@@ -72,6 +72,9 @@ export interface SearchRunOptions {
   countLimit?: number;
   timeLimit?: number;
   deref?: "never" | "base" | "searching" | "always";
+  /** Server-side sort (RFC 2891); falls back to local sort if unsupported */
+  sortBy?: string;
+  sortDesc?: boolean;
 }
 
 // ─── Entry clipboard ──────────────────────────────────────────────────────────

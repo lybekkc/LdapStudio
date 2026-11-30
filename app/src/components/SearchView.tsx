@@ -1,13 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AutoComplete, Input, Select, Button, Typography, Empty, Spin, Tooltip, Popover, Splitter, Switch, InputNumber, Alert, Badge } from "antd";
-import { SearchOutlined, ApartmentOutlined, FilterOutlined, QuestionCircleOutlined, StarOutlined, StarFilled, DeleteOutlined, StopOutlined, SettingOutlined, TagsOutlined, EditOutlined, SlidersOutlined, CheckSquareOutlined, BuildOutlined } from "@ant-design/icons";
+import { SearchOutlined, ApartmentOutlined, FilterOutlined, QuestionCircleOutlined, StarOutlined, StarFilled, DeleteOutlined, StopOutlined, SettingOutlined, TagsOutlined, EditOutlined, SlidersOutlined, CheckSquareOutlined, BuildOutlined, SortAscendingOutlined, SortDescendingOutlined } from "@ant-design/icons";
 import { useAppStore } from "../store/appStore";
 import type { SavedSearch } from "../types";
 import { buildFilterOptions, FilterBuilder, useEscapeGuard } from "./FilterInput";
 import { validateFilter } from "../utils/ldapFilter";
 import EntryDetails from "./EntryDetails";
 import { MiniDitTree } from "./search/MiniDitTree";
-import { ResultItem } from "./search/ResultItem";
+import { ResultList } from "./search/ResultList";
 import { FilterHelp } from "./search/FilterHelp";
 import { SaveSearchModal } from "./search/SaveSearchModal";
 import BulkModifyModal from "./search/BulkModifyModal";
@@ -26,6 +26,7 @@ const SearchView: React.FC = () => {
     showOcSearch, setShowOcSearch,
     searchSplitSize, setSearchSplitSize,
     activeProfile, writeUnlocked,
+    searchSort, searchSortedLocally, setSearchSort,
   } = useAppStore();
   const isReadOnly = (activeProfile?.readOnly === true) && !writeUnlocked;
 
@@ -49,6 +50,11 @@ const SearchView: React.FC = () => {
   const [checked, setChecked]         = useState<Set<string>>(new Set());
   const lastCheckedIdx                = useRef<number | null>(null);
   const [bulkOpen, setBulkOpen]       = useState(false);
+  const sortOptions = useMemo(() => {
+    const names = new Set<string>(["dn"]);
+    for (const e of searchResults.slice(0, 200)) for (const a of e.attributes) names.add(a.name);
+    return [...names].sort((a, b) => a.localeCompare(b)).map((n) => ({ value: n, label: n }));
+  }, [searchResults]);
 
   // Drop selections that are no longer in the result list (new search)
   useEffect(() => {
@@ -369,8 +375,8 @@ const SearchView: React.FC = () => {
         )}
 
         {/* Results list */}
-        <div style={{ flex: 1, overflowY: "auto" }}>
-          {searchLoading ? (
+        <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
+          {searchLoading && searchResults.length === 0 ? (
             <div style={{ display: "flex", justifyContent: "center", padding: 32 }}>
               <Spin tip="Searching…" />
             </div>
@@ -391,15 +397,42 @@ const SearchView: React.FC = () => {
           ) : (
             <>
               {/* Paging summary bar */}
-              <div style={{ padding: "4px 12px", background: "#f5f5f5", borderBottom: "1px solid #f0f0f0", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <Text type="secondary" style={{ fontSize: 11 }}>
+              <div style={{ padding: "4px 12px", background: "#f5f5f5", borderBottom: "1px solid #f0f0f0", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                  <Text type="secondary" style={{ fontSize: 11, whiteSpace: "nowrap" }}>
                     <span style={{ fontWeight: 600, color: "#1677ff" }}>{searchResults.length}</span>
                     {" "}vist{searchPage > 1 ? ` — side ${searchPage}` : ""}
                     {searchTotal > searchResults.length ? ` / ${searchTotal} totalt` : ""}
                   </Text>
                 </span>
                 <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  <Tooltip title={searchSortedLocally
+                    ? "Server did not sort — only loaded results are sorted locally"
+                    : "Sort results (server-side when supported)"}>
+                    <span style={{ display: "flex", alignItems: "center" }}>
+                      <Select
+                        size="small"
+                        allowClear
+                        showSearch
+                        placeholder="Sort…"
+                        variant="borderless"
+                        value={searchSort?.attr}
+                        options={sortOptions}
+                        style={{ width: 120, fontSize: 11 }}
+                        status={searchSortedLocally ? "warning" : undefined}
+                        onChange={(attr?: string) =>
+                          setSearchSort(attr ? { attr, desc: searchSort?.desc ?? false } : null)}
+                      />
+                      {searchSort && (
+                        <Button
+                          size="small"
+                          type="text"
+                          icon={searchSort.desc ? <SortDescendingOutlined /> : <SortAscendingOutlined />}
+                          onClick={() => setSearchSort({ ...searchSort, desc: !searchSort.desc })}
+                        />
+                      )}
+                    </span>
+                  </Tooltip>
                   {searchHasMore && (
                     <Button
                       size="small"
@@ -448,17 +481,18 @@ const SearchView: React.FC = () => {
                   </Tooltip>
                 </div>
               )}
-              {searchResults.map((entry, idx) => (
-                <ResultItem
-                  key={entry.dn}
-                  entry={entry}
-                  selected={activeDn === entry.dn}
-                  showOc={showOcSearch}
-                  onClick={() => handleSelect(entry.dn)}
-                  checked={selectMode ? checked.has(entry.dn) : undefined}
-                  onCheck={(v, shift) => toggleChecked(idx, v, shift)}
-                />
-              ))}
+              <ResultList
+                entries={searchResults}
+                activeDn={activeDn}
+                showOc={showOcSearch}
+                selectMode={selectMode}
+                checked={checked}
+                hasMore={searchHasMore}
+                loading={searchLoading}
+                onSelect={handleSelect}
+                onCheck={toggleChecked}
+                onLoadMore={loadNextPage}
+              />
             </>
           )}
         </div>

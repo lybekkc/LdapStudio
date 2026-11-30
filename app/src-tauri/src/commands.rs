@@ -184,6 +184,8 @@ async fn run_search(
     size_limit: Option<i32>,
     time_limit: Option<i32>,
     deref: Option<String>,
+    sort_by: Option<String>,
+    sort_desc: bool,
     cancel: CancellationToken,
 ) -> Result<SearchPage, String> {
     tokio::select! {
@@ -194,6 +196,7 @@ async fn run_search(
                 base, filter, scope, page_size, reset,
                 attrs, size_limit, time_limit,
                 deref.as_deref(),
+                sort_by.as_deref().filter(|s| !s.is_empty()).map(|s| (s, sort_desc)),
             ).await.map_err(err_str)
         } => {
             *state.search_cancel.lock().await = None;
@@ -213,6 +216,8 @@ pub async fn search_page(
     size_limit: Option<i32>,
     time_limit: Option<i32>,
     deref: Option<String>,
+    sort_by: Option<String>,
+    sort_desc: Option<bool>,
     window: tauri::Window,
     app_state: State<'_, AppState>,
 ) -> Result<SearchPage, String> {
@@ -220,7 +225,7 @@ pub async fn search_page(
     let cancel = CancellationToken::new();
     *state.search_cancel.lock().await = Some(cancel.clone());
     run_search(&state, &base, &filter, &scope, page_size.unwrap_or(100), true,
-               attrs, size_limit, time_limit, deref, cancel).await
+               attrs, size_limit, time_limit, deref, sort_by, sort_desc.unwrap_or(false), cancel).await
 }
 
 #[tauri::command]
@@ -231,6 +236,8 @@ pub async fn search_next_page(
     size_limit: Option<i32>,
     time_limit: Option<i32>,
     deref: Option<String>,
+    sort_by: Option<String>,
+    sort_desc: Option<bool>,
     window: tauri::Window,
     app_state: State<'_, AppState>,
 ) -> Result<SearchPage, String> {
@@ -238,7 +245,7 @@ pub async fn search_next_page(
     let cancel = CancellationToken::new();
     *state.search_cancel.lock().await = Some(cancel.clone());
     run_search(&state, &base, &filter, &scope, page_size.unwrap_or(100), false,
-               attrs, size_limit, time_limit, deref, cancel).await
+               attrs, size_limit, time_limit, deref, sort_by, sort_desc.unwrap_or(false), cancel).await
 }
 
 #[tauri::command]

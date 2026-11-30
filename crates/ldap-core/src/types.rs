@@ -131,6 +131,9 @@ pub struct SearchPage {
     pub page:       u32,
     /// Total entries fetched so far
     pub total:      usize,
+    /// Server-side sort outcome: `None` = not requested, `Some(false)` = server
+    /// ignored or rejected the sort control (caller should sort locally).
+    pub sorted:     Option<bool>,
 }
 
 /// Returned by paginated child listing
