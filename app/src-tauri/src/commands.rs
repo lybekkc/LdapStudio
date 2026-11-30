@@ -269,6 +269,16 @@ pub async fn fetch_remote_schema(profile: ConnectionProfile) -> Result<SchemaInf
     Ok(schema)
 }
 
+/// Read an entry from another server (or another connection to the same server)
+/// for comparison. Returns `None` if the DN does not exist there.
+#[tauri::command]
+pub async fn fetch_remote_entry(profile: ConnectionProfile, dn: String) -> Result<Option<LdapEntry>, String> {
+    let mut client = LdapClient::connect(&secrets::with_stored_password(profile).await).await.map_err(err_str)?;
+    let entry = client.find_entry(&dn).await.map_err(err_str);
+    let _ = client.disconnect().await;
+    entry
+}
+
 // ─── Write operations ─────────────────────────────────────────────────────────
 
 #[tauri::command]

@@ -310,15 +310,25 @@ impl LdapClient {
     }
 
     /// Fetch all attributes (user + operational) for a specific entry.
-    pub async fn get_entry(&mut self, dn: &str) -> Result<LdapEntry, LdapError> {        // "*" = all user attributes, "+" = all operational attributes
-        let (rs, _) = self.ldap
-            .search(dn, Scope::Base, "(objectClass=*)", vec!["*", "+"])
+    pub async fn get_entry(&mut self, dn: &str) -> Result<LdapEntry, LdapError> {
+        self.find_entry(dn)
             .await?
-            .success()
-            .map_err(LdapError::from)?;
+            .ok_or_else(|| LdapError::Operation(format!("Entry not found: {dn}")))
+    }
 
-        let raw = rs.into_iter().next()
-            .ok_or_else(|| LdapError::Operation(format!("Entry not found: {dn}")))?;
+    /// Like [`get_entry`](Self::get_entry), but returns `Ok(None)` when the entry
+    /// does not exist (noSuchObject) instead of an error.
+    pub async fn find_entry(&mut self, dn: &str) -> Result<Option<LdapEntry>, LdapError> {
+        // "*" = all user attributes, "+" = all operational attributes
+        let result = self.ldap
+            .search(dn, Scope::Base, "(objectClass=*)", vec!["*", "+"])
+            .await?;
+        if result.1.rc == 32 {
+            return Ok(None);
+        }
+        let (rs, _) = result.success().map_err(LdapError::from)?;
+
+        let Some(raw) = rs.into_iter().next() else { return Ok(None) };
         let entry = SearchEntry::construct(raw);
 
         let mut attributes: Vec<LdapAttribute> = entry
@@ -332,7 +342,7 @@ impl LdapClient {
             .collect();
 
         attributes.sort_by(|a, b| a.name.cmp(&b.name));
-        Ok(LdapEntry { dn: entry.dn, attributes })
+        Ok(Some(LdapEntry { dn: entry.dn, attributes }))
     }
 
     // ─── Write operations ─────────────────────────────────────────────────────

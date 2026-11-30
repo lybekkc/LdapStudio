@@ -119,6 +119,8 @@ export const importLdif = (
 
 export const fetchRemoteSchema = (profile: ConnectionProfile) =>
   invoke<SchemaInfo>("fetch_remote_schema", { profile });
+export const fetchRemoteEntry = (profile: ConnectionProfile, dn: string) =>
+  invoke<LdapEntry | null>("fetch_remote_entry", { profile, dn });
 
 export const applySchemaChangeRemote = (
   profile: ConnectionProfile,

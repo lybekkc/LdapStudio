@@ -110,6 +110,7 @@ async fn crud_search_and_schema() {
     c.rename_entry(&user, "cn=Renamed", true, None).await.expect("rename");
     let renamed = format!("cn=Renamed,{ou}");
     assert!(c.get_entry(&user).await.is_err());
+    assert!(c.find_entry(&user).await.expect("find after rename").is_none());
 
     let schema = c.get_schema().await.expect("schema");
     assert!(schema.object_classes.iter().any(|oc| oc.name.eq_ignore_ascii_case("inetOrgPerson")));

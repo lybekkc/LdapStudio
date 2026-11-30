@@ -1,11 +1,12 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { Table, Tag, Typography, Spin, Empty, Switch, Tooltip, Space, Button, Input, AutoComplete, App as AntApp, Select } from "antd";
-import { CopyOutlined, CaretDownOutlined, CaretRightOutlined, EditOutlined, SaveOutlined, CloseOutlined, DeleteOutlined, PlusOutlined, BulbOutlined, BookOutlined, LockOutlined, SwapOutlined, ScissorOutlined, ReloadOutlined } from "@ant-design/icons";
+import { CopyOutlined, CaretDownOutlined, CaretRightOutlined, EditOutlined, SaveOutlined, CloseOutlined, DeleteOutlined, PlusOutlined, BulbOutlined, BookOutlined, LockOutlined, SwapOutlined, ScissorOutlined, ReloadOutlined, DiffOutlined } from "@ant-design/icons";
 import { useAppStore } from "../store/appStore";
 import * as api from "../api/commands";
 import { collectOcAttrs } from "../utils/schema";
 import { isPasswordAttr, isAlreadyHashed, extractScheme, processPasswordMods, HASH_SCHEME_OPTIONS, type HashScheme } from "../utils/ldapPassword";
 import RenameEntryModal from "./RenameEntryModal";
+import CompareEntryModal from "./entry/CompareEntryModal";
 import type { LdapAttribute, SiblingAnalysis } from "../types";
 import { renderValueWithDate, ocColor, EditMap, buildEditMap, computeMods, computeOcMods } from "./entry/entryHelpers";
 
@@ -26,6 +27,7 @@ const EntryDetails: React.FC = () => {
   const [newAttrName, setNewAttrName]         = useState("");
   const [showNewAttr, setShowNewAttr]         = useState(false);
   const [renameOpen, setRenameOpen]           = useState(false);
+  const [compareOpen, setCompareOpen]         = useState(false);
 
   // Sibling analysis for edit-mode hints
   const [siblingAnalysis, setSiblingAnalysis] = useState<SiblingAnalysis | null>(null);
@@ -328,6 +330,9 @@ const EntryDetails: React.FC = () => {
                 </Tooltip>
                 <Tooltip title={isReadOnly ? "Read-only" : "Rename / Move entry"}>
                   <Button size="small" icon={<SwapOutlined />} onClick={() => setRenameOpen(true)} disabled={isReadOnly} />
+                </Tooltip>
+                <Tooltip title="Compare with another server">
+                  <Button size="small" icon={<DiffOutlined />} onClick={() => setCompareOpen(true)} />
                 </Tooltip>
                 <Tooltip title={clipboardEntry?.sourceDn === selectedEntry.dn ? "Copied! (⌘V to paste)" : "Copy entry to clipboard (⌘C)"}>
                   <Button
@@ -804,6 +809,14 @@ const EntryDetails: React.FC = () => {
         </div>
       )}
     </div>
+    {compareOpen && selectedEntry && (
+      <CompareEntryModal
+        open={compareOpen}
+        entry={selectedEntry}
+        readOnly={isReadOnly}
+        onClose={() => setCompareOpen(false)}
+      />
+    )}
     {renameOpen && selectedEntry && (
       <RenameEntryModal
         open={renameOpen}
