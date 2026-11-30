@@ -48,7 +48,11 @@ Tauri automatically converts `snake_case` Rust params ↔ `camelCase` TypeScript
 
 ## Type Synchronization
 
-TypeScript types in `app/src/types.ts` are **manual mirrors** of Rust types in `crates/ldap-core/src/types.rs`. When changing a struct on either side, update the other. There is no codegen.
+TypeScript types for everything in `crates/ldap-core/src/types.rs` are **generated** with ts-rs into `app/src/generated/` (committed; never edit by hand). After changing a Rust type, regenerate:
+```bash
+cargo test -p ldap-core --features ts export_bindings
+```
+`app/src/types.ts` re-exports the generated types and holds frontend-only types. `ConnectionProfile` there is the wire type with `readOnly`/`tls` made optional plus the frontend-only `enterpriseBaseOid`. CI fails if the bindings are stale. Every new serializable type in `types.rs` needs `#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]`; `u64` fields need `ts(type = "number")`.
 
 ## Shared App State (Rust)
 
@@ -88,6 +92,6 @@ Write operations (`modifyEntry`, `deleteEntry`, `addEntry`, `renameEntry`, `modi
 | `app/src-tauri/src/state.rs` | `AppState` definition |
 | `app/src-tauri/src/lib.rs` | Command registration + plugin setup |
 | `app/src/api/commands.ts` | TypeScript wrappers for all `invoke()` calls |
-| `app/src/types.ts` | TypeScript type mirrors |
+| `app/src/types.ts` | Re-exports generated types (`app/src/generated/`) + frontend-only types |
 | `app/src/store/appStore.ts` | Full frontend state + undo/reconnect logic |
 

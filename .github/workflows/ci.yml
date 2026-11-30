@@ -62,6 +62,16 @@ jobs:
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
 
+      - name: Check generated TypeScript bindings are up to date
+        if: runner.os == 'Linux'
+        run: |
+          cargo test -p ldap-core --features ts export_bindings
+          git add -N app/src/generated
+          git diff --exit-code -- app/src/generated || {
+            echo "::error::TypeScript bindings are stale. Run: cargo test -p ldap-core --features ts export_bindings"
+            exit 1
+          }
+
   integration:
     name: Integration · OpenLDAP
     runs-on: ubuntu-22.04

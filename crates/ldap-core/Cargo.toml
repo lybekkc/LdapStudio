@@ -15,7 +15,12 @@ thiserror  = { workspace = true }
 uuid    = { version = "1", features = ["v4"] }
 tracing = "0.1"
 regex   = { version = "1", default-features = false, features = ["std"] }
+ts-rs   = { version = "12", optional = true }
 
+
+[features]
+# Generate TypeScript bindings: `cargo test -p ldap-core --features ts export_bindings`
+ts = ["dep:ts-rs"]
 
 # Kerberos (SASL GSSAPI): SSPI on Windows, MIT krb5 on Linux. macOS GSS.framework lacks the
 # gss_*_iov functions ldap3 needs, so GSSAPI is not available there.

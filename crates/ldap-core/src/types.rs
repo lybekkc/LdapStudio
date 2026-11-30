@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 // ─── Connection ──────────────────────────────────────────────────────────────
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
 pub struct ConnectionProfile {
     pub id: String,
@@ -13,6 +14,7 @@ pub struct ConnectionProfile {
     pub auth: AuthMethod,
     /// None = auto-detect from rootDSE namingContexts
     pub base_dn: Option<String>,
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub timeout_secs: u64,
     /// UI-only guard: if true, writes are blocked in the client until explicitly unlocked
     #[serde(default)]
@@ -23,16 +25,20 @@ pub struct ConnectionProfile {
 
 /// Optional TLS settings. With everything unset the OS trust store is used.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
 pub struct TlsOptions {
     /// PEM file with extra CA certificate(s) to trust (in addition to the OS store)
     #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
     pub ca_cert_path: Option<String>,
     /// PEM client certificate (chain) for mutual TLS / SASL EXTERNAL
     #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
     pub client_cert_path: Option<String>,
     /// PEM private key (PKCS#8, PKCS#1/RSA or SEC1/EC) for the client certificate
     #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
     pub client_key_path: Option<String>,
     /// Disable server certificate verification (test environments only)
     #[serde(default)]
@@ -57,6 +63,7 @@ impl Default for ConnectionProfile {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum ConnectionType {
     Plain,
@@ -65,6 +72,7 @@ pub enum ConnectionType {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(tag = "kind", rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum AuthMethod {
     Anonymous,
@@ -81,6 +89,7 @@ pub const GSSAPI_SUPPORTED: bool = cfg!(not(target_os = "macos"));
 // ─── Server info returned after connect ──────────────────────────────────────
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
 pub struct ServerInfo {
     pub vendor_name: Option<String>,
@@ -94,6 +103,7 @@ pub struct ServerInfo {
 // ─── Directory entries ────────────────────────────────────────────────────────
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
 pub struct LdapEntry {
     pub dn: String,
@@ -101,6 +111,7 @@ pub struct LdapEntry {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
 pub struct LdapAttribute {
     pub name: String,
@@ -110,6 +121,7 @@ pub struct LdapAttribute {
 
 /// Returned by paginated search operations
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
 pub struct SearchPage {
     pub entries:    Vec<LdapEntry>,
@@ -123,6 +135,7 @@ pub struct SearchPage {
 
 /// Returned by paginated child listing
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
 pub struct ChildrenPage {
     pub nodes:    Vec<DitNode>,
@@ -131,6 +144,7 @@ pub struct ChildrenPage {
 
 /// Lightweight node for DIT tree navigation
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
 pub struct DitNode {
     pub dn: String,
@@ -142,10 +156,12 @@ pub struct DitNode {
 // ─── Write operations ─────────────────────────────────────────────────────────
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum ModOp { Add, Delete, Replace }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
 pub struct LdapMod {
     pub op:     ModOp,
@@ -155,6 +171,7 @@ pub struct LdapMod {
 
 /// Used for creating a new entry (Add operation)
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
 pub struct NewEntry {
     pub dn:         String,
@@ -164,6 +181,7 @@ pub struct NewEntry {
 // ─── Sibling analysis ─────────────────────────────────────────────────────────
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
 pub struct SiblingAnalysis {
     /// objectClass name + how many sampled entries have it (sorted desc)
@@ -177,6 +195,7 @@ pub struct SiblingAnalysis {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
 pub struct CountedItem {
     pub name:  String,
@@ -185,6 +204,7 @@ pub struct CountedItem {
 
 /// Detected pattern for how the RDN value is formed in existing entries
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
 pub struct RdnPattern {
     /// The RDN attribute (e.g. "uid", "cn")
@@ -198,6 +218,7 @@ pub struct RdnPattern {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum RdnValueType {
     /// Matches UUID format (e.g. 550e8400-e29b-41d4-a716-446655440000)
@@ -216,6 +237,7 @@ pub enum RdnValueType {
 
 /// Per-entry outcome recorded in the import log.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
 pub struct LdifEntryResult {
     pub dn:         String,
@@ -226,6 +248,7 @@ pub struct LdifEntryResult {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
 pub struct LdifImportResult {
     pub added:    usize,
@@ -241,6 +264,7 @@ pub struct LdifImportResult {
 // ─── Schema ───────────────────────────────────────────────────────────────────
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
 pub struct SchemaInfo {
     pub schema_dn: String,
@@ -251,6 +275,7 @@ pub struct SchemaInfo {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
 pub struct ObjectClass {
     pub oid: String,
@@ -268,6 +293,7 @@ pub struct ObjectClass {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum ObjectClassKind {
     Abstract,
@@ -277,6 +303,7 @@ pub enum ObjectClassKind {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
 pub struct AttributeType {
     pub oid: String,
@@ -299,6 +326,7 @@ pub struct AttributeType {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
 pub enum AttributeUsage {
     #[default]
@@ -309,6 +337,7 @@ pub enum AttributeUsage {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
 pub struct LdapSyntax {
     pub oid: String,
@@ -316,6 +345,7 @@ pub struct LdapSyntax {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
 pub struct MatchingRule {
     pub oid: String,
