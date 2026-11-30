@@ -25,6 +25,12 @@ pub async fn connect(
     Ok(info)
 }
 
+/// Build-time capabilities the UI needs (e.g. GSSAPI is unavailable on macOS).
+#[tauri::command]
+pub fn platform_capabilities() -> serde_json::Value {
+    serde_json::json!({ "gssapi": ldap_core::GSSAPI_SUPPORTED })
+}
+
 /// Override the active base DN for the current session (without reconnecting).
 #[tauri::command]
 pub async fn set_active_base_dn(

@@ -41,8 +41,8 @@ pub async fn delete_password(profile_id: String) -> Result<(), String> {
 /// If the profile carries no password, fill it in from the credential store.
 pub async fn with_stored_password(mut profile: ConnectionProfile) -> ConnectionProfile {
     let slot = match &mut profile.auth {
-        AuthMethod::SimpleBind { password, .. } | AuthMethod::SaslPlain { password, .. } => password,
-        AuthMethod::Anonymous => return profile,
+        AuthMethod::SimpleBind { password, .. } => password,
+        _ => return profile,
     };
     if slot.is_empty() {
         match get_password(profile.id.clone()).await {

@@ -17,6 +17,26 @@ pub struct ConnectionProfile {
     /// UI-only guard: if true, writes are blocked in the client until explicitly unlocked
     #[serde(default)]
     pub read_only: bool,
+    #[serde(default)]
+    pub tls: TlsOptions,
+}
+
+/// Optional TLS settings. With everything unset the OS trust store is used.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TlsOptions {
+    /// PEM file with extra CA certificate(s) to trust (in addition to the OS store)
+    #[serde(default)]
+    pub ca_cert_path: Option<String>,
+    /// PEM client certificate (chain) for mutual TLS / SASL EXTERNAL
+    #[serde(default)]
+    pub client_cert_path: Option<String>,
+    /// PEM private key (PKCS#8, PKCS#1/RSA or SEC1/EC) for the client certificate
+    #[serde(default)]
+    pub client_key_path: Option<String>,
+    /// Disable server certificate verification (test environments only)
+    #[serde(default)]
+    pub skip_verify: bool,
 }
 
 impl Default for ConnectionProfile {
@@ -31,6 +51,7 @@ impl Default for ConnectionProfile {
             base_dn: None,
             timeout_secs: 15,
             read_only: false,
+            tls: TlsOptions::default(),
         }
     }
 }
@@ -48,8 +69,14 @@ pub enum ConnectionType {
 pub enum AuthMethod {
     Anonymous,
     SimpleBind { bind_dn: String, password: String },
-    SaslPlain  { authz_id: String, password: String },
+    /// SASL EXTERNAL — identity comes from the TLS client certificate
+    SaslExternal,
+    /// SASL GSSAPI (Kerberos) using the current user's ticket. Not available on macOS.
+    SaslGssapi,
 }
+
+/// Auth methods compiled into this build (GSSAPI is unavailable on macOS).
+pub const GSSAPI_SUPPORTED: bool = cfg!(not(target_os = "macos"));
 
 // ─── Server info returned after connect ──────────────────────────────────────
 

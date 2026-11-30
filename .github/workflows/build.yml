@@ -70,6 +70,8 @@ jobs:
             libayatana-appindicator3-dev \
             librsvg2-dev \
             libssl-dev \
+            libkrb5-dev \
+            libclang-dev \
             patchelf
 
       # ── Node.js ─────────────────────────────────────────────────────────────

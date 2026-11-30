@@ -14,8 +14,11 @@ import {
   Typography,
   Switch,
   Tooltip,
+  Collapse,
 } from "antd";
-import { PlusOutlined, DeleteOutlined, ApiOutlined, LockOutlined, EditOutlined } from "@ant-design/icons";
+import { PlusOutlined, DeleteOutlined, ApiOutlined, LockOutlined, EditOutlined, FolderOpenOutlined } from "@ant-design/icons";
+import { open as dialogOpen } from "@tauri-apps/plugin-dialog";
+import * as api from "../api/commands";
 import { v4 as uuidv4 } from "uuid";
 import { useAppStore } from "../store/appStore";
 import type { AuthMethod, ConnectionProfile, ConnectionType } from "../types";
@@ -27,10 +30,13 @@ interface FormValues {
   host: string;
   port: number;
   connectionType: ConnectionType;
-  authKind: "ANONYMOUS" | "SIMPLE_BIND" | "SASL_PLAIN";
+  authKind: AuthMethod["kind"];
   bindDn?: string;
   password?: string;
-  authzId?: string;
+  caCertPath?: string;
+  clientCertPath?: string;
+  clientKeyPath?: string;
+  skipVerify?: boolean;
   baseDn?: string;
   timeoutSecs: number;
   readOnly: boolean;
@@ -43,8 +49,9 @@ function formToProfile(values: FormValues, id?: string): ConnectionProfile {
     case "SIMPLE_BIND":
       auth = { kind: "SIMPLE_BIND", bind_dn: values.bindDn ?? "", password: values.password ?? "" };
       break;
-    case "SASL_PLAIN":
-      auth = { kind: "SASL_PLAIN", authz_id: values.authzId ?? "", password: values.password ?? "" };
+    case "SASL_EXTERNAL":
+    case "SASL_GSSAPI":
+      auth = { kind: values.authKind };
       break;
     default:
       auth = { kind: "ANONYMOUS" };
@@ -61,11 +68,17 @@ function formToProfile(values: FormValues, id?: string): ConnectionProfile {
     timeoutSecs: values.timeoutSecs,
     readOnly: values.readOnly,
     enterpriseBaseOid: values.enterpriseBaseOid?.trim() || undefined,
+    tls: {
+      caCertPath: values.caCertPath?.trim() || null,
+      clientCertPath: values.clientCertPath?.trim() || null,
+      clientKeyPath: values.clientKeyPath?.trim() || null,
+      skipVerify: !!values.skipVerify,
+    },
   };
 }
 
 function profileToForm(p: ConnectionProfile): FormValues {
-  const base: Omit<FormValues, "authKind" | "bindDn" | "password" | "authzId"> = {
+  const base: Omit<FormValues, "authKind" | "bindDn" | "password"> = {
     name: p.name,
     host: p.host,
     port: p.port,
@@ -74,14 +87,15 @@ function profileToForm(p: ConnectionProfile): FormValues {
     timeoutSecs: p.timeoutSecs,
     readOnly: p.readOnly ?? false,
     enterpriseBaseOid: p.enterpriseBaseOid ?? "",
+    caCertPath: p.tls?.caCertPath ?? "",
+    clientCertPath: p.tls?.clientCertPath ?? "",
+    clientKeyPath: p.tls?.clientKeyPath ?? "",
+    skipVerify: p.tls?.skipVerify ?? false,
   };
   if (p.auth.kind === "SIMPLE_BIND") {
     return { ...base, authKind: "SIMPLE_BIND", bindDn: p.auth.bind_dn, password: p.auth.password };
   }
-  if (p.auth.kind === "SASL_PLAIN") {
-    return { ...base, authKind: "SASL_PLAIN", authzId: p.auth.authz_id, password: p.auth.password };
-  }
-  return { ...base, authKind: "ANONYMOUS" };
+  return { ...base, authKind: p.auth.kind };
 }
 
 // ─── Connection Form (new / edit) ────────────────────────────────────────────
@@ -99,7 +113,17 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({ initialValues, o
   const connectionType = Form.useWatch("connectionType", form);
 
   const defaultPort = connectionType === "LDAPS" ? 636 : 389;
-  const hasStoredPassword = !!initialValues && initialValues.auth.kind !== "ANONYMOUS";
+  const hasStoredPassword = initialValues?.auth.kind === "SIMPLE_BIND";
+  const [gssapiSupported, setGssapiSupported] = useState(false);
+  useEffect(() => {
+    api.platformCapabilities().then((c) => setGssapiSupported(c.gssapi)).catch(() => {});
+  }, []);
+  const isTls = connectionType === "LDAPS" || connectionType === "START_TLS";
+
+  const pickPem = async (field: "caCertPath" | "clientCertPath" | "clientKeyPath") => {
+    const path = await dialogOpen({ multiple: false, filters: [{ name: "PEM", extensions: ["pem", "crt", "cer", "key"] }] });
+    if (typeof path === "string") form.setFieldValue(field, path);
+  };
 
   const handleConnect = async () => {
     const values = await form.validateFields();
@@ -157,7 +181,8 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({ initialValues, o
           options={[
             { value: "ANONYMOUS",   label: "Anonymous" },
             { value: "SIMPLE_BIND", label: "Simple Bind (DN + Password)" },
-            { value: "SASL_PLAIN",  label: "SASL PLAIN" },
+            { value: "SASL_EXTERNAL", label: "SASL EXTERNAL (TLS client certificate)" },
+            ...(gssapiSupported ? [{ value: "SASL_GSSAPI", label: "SASL GSSAPI (Kerberos ticket)" }] : []),
           ]}
         />
       </Form.Item>
@@ -168,13 +193,14 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({ initialValues, o
         </Form.Item>
       )}
 
-      {(authKind === "SASL_PLAIN") && (
-        <Form.Item name="authzId" label="Authorization ID" rules={[{ required: true }]}>
-          <Input placeholder="uid=admin,dc=example,dc=com" />
-        </Form.Item>
+      {authKind === "SASL_GSSAPI" && (
+        <Alert
+          type="info" showIcon style={{ marginBottom: 16 }}
+          message="Uses your current Kerberos ticket (kinit / Windows logon). The host name must match the server's ldap/ SPN."
+        />
       )}
 
-      {(authKind === "SIMPLE_BIND" || authKind === "SASL_PLAIN") && (
+      {authKind === "SIMPLE_BIND" && (
         <Form.Item
           name="password"
           label="Password"
@@ -239,6 +265,44 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({ initialValues, o
           style={{ fontFamily: "monospace" }}
         />
       </Form.Item>
+
+      {isTls && (
+        <Collapse
+          size="small"
+          style={{ marginBottom: 16 }}
+          defaultActiveKey={authKind === "SASL_EXTERNAL" ? ["tls"] : []}
+          items={[{
+            key: "tls",
+            label: "TLS options",
+            forceRender: true,
+            children: (
+              <>
+                {(["caCertPath", "clientCertPath", "clientKeyPath"] as const).map((field) => (
+                  <Form.Item
+                    key={field}
+                    label={{ caCertPath: "Extra CA certificate (PEM)", clientCertPath: "Client certificate (PEM)", clientKeyPath: "Client private key (PEM)" }[field]}
+                    rules={field !== "caCertPath" && authKind === "SASL_EXTERNAL" ? [{ required: true }] : []}
+                    name={field}
+                  >
+                    <Input
+                      placeholder="/path/to/file.pem"
+                      addonAfter={<FolderOpenOutlined onClick={() => pickPem(field)} style={{ cursor: "pointer" }} />}
+                    />
+                  </Form.Item>
+                ))}
+                <Form.Item
+                  name="skipVerify"
+                  valuePropName="checked"
+                  label="Skip server certificate verification"
+                  extra={<Text type="danger" style={{ fontSize: 11 }}>Insecure — only for test servers with self-signed certificates</Text>}
+                >
+                  <Switch />
+                </Form.Item>
+              </>
+            ),
+          }]}
+        />
+      )}
 
       <Form.Item name="timeoutSecs" label="Timeout (seconds)">
         <InputNumber min={3} max={120} />

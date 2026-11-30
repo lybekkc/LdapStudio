@@ -5,7 +5,15 @@ export type ConnectionType = "PLAIN" | "LDAPS" | "START_TLS";
 export type AuthMethod =
   | { kind: "ANONYMOUS" }
   | { kind: "SIMPLE_BIND"; bind_dn: string; password: string }
-  | { kind: "SASL_PLAIN"; authz_id: string; password: string };
+  | { kind: "SASL_EXTERNAL" }
+  | { kind: "SASL_GSSAPI" };
+
+export interface TlsOptions {
+  caCertPath?: string | null;
+  clientCertPath?: string | null;
+  clientKeyPath?: string | null;
+  skipVerify?: boolean;
+}
 
 export interface ConnectionProfile {
   id: string;
@@ -20,6 +28,7 @@ export interface ConnectionProfile {
   readOnly?: boolean;
   /** IANA Private Enterprise Number base OID (e.g. 1.3.6.1.4.1.53391.1.2.5) */
   enterpriseBaseOid?: string;
+  tls?: TlsOptions;
 }
 
 export interface ServerInfo {

@@ -26,16 +26,20 @@ fn build_ldap_url(profile: &ConnectionProfile) -> String {
     }
 }
 
-fn ldap_settings(profile: &ConnectionProfile) -> LdapConnSettings {
+fn ldap_settings(profile: &ConnectionProfile) -> Result<LdapConnSettings, LdapError> {
     let mut s = LdapConnSettings::new()
         .set_conn_timeout(Duration::from_secs(profile.timeout_secs));
 
-    // ldap3 with tls-rustls already loads system native certs via lazy_static.
     // StartTLS upgrade is set here; LDAPS is signalled by ldaps:// URL.
     if profile.connection_type == ConnectionType::StartTls {
         s = s.set_starttls(true);
     }
-    s
+    match crate::tls::build_client_config(&profile.tls)? {
+        Some(cfg) => s = s.set_config(cfg),
+        // Default ldap3 config: OS trust store, optional no-verify
+        None => s = s.set_no_tls_verify(profile.tls.skip_verify),
+    }
+    Ok(s)
 }
 
 // ─── LdapClient ──────────────────────────────────────────────────────────────
@@ -53,7 +57,7 @@ impl LdapClient {
     /// Connect, bind, auto-detect base DN, and return a ready client.
     pub async fn connect(profile: &ConnectionProfile) -> Result<Self, LdapError> {
         let url      = build_ldap_url(profile);
-        let settings = ldap_settings(profile);
+        let settings = ldap_settings(profile)?;
 
         tracing::info!("Connecting to {}", url);
 
@@ -73,13 +77,30 @@ impl LdapClient {
                     .success()
                     .map_err(|e| LdapError::Auth(e.to_string()))?;
             }
-            AuthMethod::SaslPlain { authz_id, password } => {
-                // SASL PLAIN over LDAPS is effectively simple bind with authzid
-                ldap.simple_bind(authz_id, password)
+            AuthMethod::SaslExternal => {
+                if profile.connection_type == ConnectionType::Plain {
+                    return Err(LdapError::Auth("SASL EXTERNAL requires LDAPS or StartTLS".into()));
+                }
+                if profile.tls.client_cert_path.is_none() {
+                    return Err(LdapError::Auth("SASL EXTERNAL requires a client certificate".into()));
+                }
+                ldap.sasl_external_bind()
                     .await
                     .map_err(|e| LdapError::Auth(e.to_string()))?
                     .success()
                     .map_err(|e| LdapError::Auth(e.to_string()))?;
+            }
+            AuthMethod::SaslGssapi => {
+                #[cfg(not(target_os = "macos"))]
+                {
+                    ldap.sasl_gssapi_bind(&profile.host)
+                        .await
+                        .map_err(|e| LdapError::Auth(e.to_string()))?
+                        .success()
+                        .map_err(|e| LdapError::Auth(e.to_string()))?;
+                }
+                #[cfg(target_os = "macos")]
+                return Err(LdapError::Auth("SASL GSSAPI (Kerberos) is not supported on macOS".into()));
             }
         }
 

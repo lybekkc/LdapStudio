@@ -113,8 +113,15 @@ async function persistProfiles(profiles: ConnectionProfile[]) {
  * an empty password (safe to persist). If the keychain is unavailable (e.g. no
  * Secret Service on Linux), the password is kept inline as a fallback.
  */
+/** Pre-0.10 "SASL PLAIN" was really a simple bind with authz_id as bind DN. */
+function migrateLegacyAuth(p: ConnectionProfile): ConnectionProfile {
+  const auth = p.auth as unknown as { kind: string; authz_id?: string; password?: string };
+  if (auth.kind !== "SASL_PLAIN") return p;
+  return { ...p, auth: { kind: "SIMPLE_BIND", bind_dn: auth.authz_id ?? "", password: auth.password ?? "" } };
+}
+
 async function secureProfile(p: ConnectionProfile): Promise<ConnectionProfile> {
-  if (p.auth.kind === "ANONYMOUS" || !p.auth.password) return p;
+  if (p.auth.kind !== "SIMPLE_BIND" || !p.auth.password) return p;
   try {
     await api.storeProfilePassword(p.id, p.auth.password);
     return { ...p, auth: { ...p.auth, password: "" } };
@@ -127,8 +134,8 @@ async function secureProfile(p: ConnectionProfile): Promise<ConnectionProfile> {
 async function loadPersistedProfiles(): Promise<ConnectionProfile[]> {
   const store = await getStore();
   const raw = (await store.get<ConnectionProfile[]>(PROFILES_KEY)) ?? [];
-  // Migrate plaintext passwords from older versions into the keychain
-  const secured = await Promise.all(raw.map(secureProfile));
+  // Migrate legacy auth kinds and plaintext passwords from older versions
+  const secured = await Promise.all(raw.map((p) => secureProfile(migrateLegacyAuth(p))));
   if (secured.some((p, i) => p !== raw[i])) await persistProfiles(secured);
   return secured;
 }
@@ -826,7 +833,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   saveProfile: async (input) => {
-    if (input.auth.kind === "ANONYMOUS") {
+    if (input.auth.kind !== "SIMPLE_BIND") {
       await api.deleteProfilePassword(input.id).catch((e) => console.warn("Could not remove keychain entry:", e));
     }
     const p = await secureProfile(input);

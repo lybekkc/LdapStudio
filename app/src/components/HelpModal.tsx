@@ -75,8 +75,10 @@ const GettingStarted: React.FC = () => (
       {kv("LDAPS (TLS)", "Port 636 — encrypted, recommended for production")}
       {kv("StartTLS", "Port 389 — upgrades to encrypted")}
       {kv("Anonymous", "No login required")}
-      {kv("Simple Bind", "DN + password")}
-      {kv("SASL PLAIN", "SASL authentication")}
+      {kv("Simple Bind", "DN + password (password stored in the OS keychain)")}
+      {kv("SASL EXTERNAL", "Login with a TLS client certificate (set under TLS options)")}
+      {kv("SASL GSSAPI", "Kerberos ticket from kinit / Windows logon (Windows & Linux)")}
+      {kv("TLS options", "Extra CA, client certificate/key, or skip verification for test servers")}
     </Section>
 
     <Section title="💾 Connection profiles">

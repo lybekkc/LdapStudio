@@ -11,6 +11,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Profile passwords moved to the OS credential store** — macOS Keychain, Windows Credential Manager and Linux Secret Service. Passwords are no longer written to `profiles.json`; existing plaintext passwords are migrated automatically on startup. Falls back to the old behaviour if no credential store is available
 - When editing a saved profile the password field may be left blank to keep the stored password
 
+### Added
+- **TLS options per profile** — extra CA certificate, client certificate + key (mutual TLS), and "skip verification" for test servers
+- **SASL EXTERNAL** — bind with a TLS client certificate
+- **SASL GSSAPI (Kerberos)** — on Windows (SSPI) and Linux (MIT krb5); not available on macOS
+
+### Changed
+- The old "SASL PLAIN" option was really a simple bind; existing profiles are migrated to Simple Bind
+
 ---
 
 ## [0.9.0] - 2026-06-14
