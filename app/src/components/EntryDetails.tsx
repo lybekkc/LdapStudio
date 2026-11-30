@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { Table, Tag, Typography, Spin, Empty, Switch, Tooltip, Space, Button, Input, AutoComplete, App as AntApp, Select, Segmented } from "antd";
-import { CopyOutlined, CaretDownOutlined, CaretRightOutlined, EditOutlined, SaveOutlined, CloseOutlined, DeleteOutlined, PlusOutlined, BulbOutlined, BookOutlined, LockOutlined, SwapOutlined, ScissorOutlined, ReloadOutlined, DiffOutlined, SafetyOutlined } from "@ant-design/icons";
+import { CopyOutlined, CaretDownOutlined, CaretRightOutlined, EditOutlined, SaveOutlined, CloseOutlined, DeleteOutlined, PlusOutlined, BulbOutlined, BookOutlined, LockOutlined, SwapOutlined, ScissorOutlined, ReloadOutlined, DiffOutlined, SafetyOutlined, TeamOutlined } from "@ant-design/icons";
 import { useAppStore } from "../store/appStore";
 import * as api from "../api/commands";
 import { collectOcAttrs } from "../utils/schema";
@@ -8,6 +8,8 @@ import { isPasswordAttr, isAlreadyHashed, extractScheme, processPasswordMods, HA
 import RenameEntryModal from "./RenameEntryModal";
 import CompareEntryModal from "./entry/CompareEntryModal";
 import SecurityPanel from "./entry/SecurityPanel";
+import GroupPanel from "./entry/GroupPanel";
+import { groupKind } from "../utils/groups";
 import type { LdapAttribute, SiblingAnalysis } from "../types";
 import { renderValueWithDate, ocColor, EditMap, buildEditMap, computeMods, computeOcMods } from "./entry/entryHelpers";
 
@@ -19,7 +21,7 @@ const EntryDetails: React.FC = () => {
   const { selectedDn, selectedEntry, entryLoading, schema,
           modifyEntry, deleteEntry, activeProfile, writeUnlocked,
           copyEntryToClipboard, clipboardEntry, dateFormat,
-          selectEntry } = useAppStore();
+          selectEntry, serverInfo } = useAppStore();
   const isReadOnly = (activeProfile?.readOnly === true) && !writeUnlocked;
   const [showOperational, setShowOperational] = useState(false);
   const [ocExpanded, setOcExpanded]           = useState(true);
@@ -29,7 +31,7 @@ const EntryDetails: React.FC = () => {
   const [showNewAttr, setShowNewAttr]         = useState(false);
   const [renameOpen, setRenameOpen]           = useState(false);
   const [compareOpen, setCompareOpen]         = useState(false);
-  const [detailView, setDetailView]           = useState<"attributes" | "security">("attributes");
+  const [detailView, setDetailView]           = useState<"attributes" | "security" | "groups">("attributes");
 
   // Sibling analysis for edit-mode hints
   const [siblingAnalysis, setSiblingAnalysis] = useState<SiblingAnalysis | null>(null);
@@ -489,10 +491,11 @@ const EntryDetails: React.FC = () => {
           <Segmented
             size="small"
             value={detailView}
-            onChange={(v) => setDetailView(v as "attributes" | "security")}
+            onChange={(v) => setDetailView(v as "attributes" | "security" | "groups")}
             options={[
               { value: "attributes", label: "Attributes" },
               { value: "security", label: <span><SafetyOutlined /> Security & status</span> },
+              { value: "groups", label: <span><TeamOutlined /> {groupKind(selectedEntry) ? "Members" : "Groups"}</span> },
             ]}
           />
           {detailView === "attributes" && (
@@ -512,6 +515,18 @@ const EntryDetails: React.FC = () => {
             dateFormat={dateFormat}
             onNavigate={(dn) => selectEntry(dn)}
             onModify={(mods) => modifyEntry(selectedEntry.dn, mods)}
+          />
+        </div>
+      )}
+
+      {!isEditing && detailView === "groups" && (
+        <div style={{ flex: 1, overflow: "auto" }}>
+          <GroupPanel
+            entry={selectedEntry}
+            baseDn={serverInfo?.activeBaseDn}
+            readOnly={isReadOnly}
+            onNavigate={(dn) => selectEntry(dn)}
+            onModify={modifyEntry}
           />
         </div>
       )}

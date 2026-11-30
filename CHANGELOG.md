@@ -12,6 +12,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - When editing a saved profile the password field may be left blank to keep the stored password
 
 ### Added
+- **Group manager** — new *Members* / *Groups* view on entries: add members by searching names, uids or e-mail; remove members (guards the last required `member`); see effective members through nested groups (cycle-safe); for users, list and edit group memberships (groupOfNames, groupOfUniqueNames, posixGroup/memberUid, Active Directory)
 - **Entry templates** in *Create new entry* — built-in user, POSIX user, group and OU templates (only shown when the server schema supports them) with auto-derived cn/uid/homeDirectory, syntax validation (DN, e-mail, numbers, paths), and *Save as template* for your own templates (passwords never stored)
 - **Command palette** (⌘K / Ctrl+K) — fuzzy-search all commands, saved searches and connection profiles; type a name to find entries in the directory or paste a DN to jump straight to it
 - **Large result sets** — search results are virtualized (smooth with 100k+ entries) and the next page loads automatically when scrolling to the end; new sort selector uses the server-side sort control (RFC 2891) and falls back to local sorting when the server does not support it
@@ -26,6 +27,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **SASL GSSAPI (Kerberos)** — on Windows (SSPI) and Linux (MIT krb5); not available on macOS
 
 ### Fixed
+- Undo snapshots for modifications of an entry other than the selected one were taken from the selected entry; multi-valued ADD/DELETE now get value-level inverses
 - LDIF import accepted only `attr: value`; `attr:value` (no space, allowed by RFC 2849) is now parsed too
 
 ### Developer

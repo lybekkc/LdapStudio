@@ -179,7 +179,7 @@ pub async fn quick_search(base: String, filter: String, limit: Option<i32>, wind
     let state = app_state.session(window.label()).await;
     let mut g = state.client.lock().await;
     g.as_mut().ok_or("Not connected")?
-        .quick_search(&base, &filter, &["objectClass", "cn", "displayName", "uid", "mail"], limit.unwrap_or(20))
+        .quick_search(&base, &filter, &["objectClass", "cn", "displayName", "uid", "mail", "description"], limit.unwrap_or(20))
         .await.map_err(err_str)
 }
 

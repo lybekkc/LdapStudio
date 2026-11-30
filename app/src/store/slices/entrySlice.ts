@@ -1,3 +1,4 @@
+import { inverseMod } from "../../utils/undoInverse";
 import type { ChildrenPage, ClipboardEntry, LdapEntry, LdapMod, NewEntry, UndoRecord } from "../../types";
 import * as api from "../../api/commands";
 import { isConnectionError } from "../connection";
@@ -70,7 +71,10 @@ export const createEntrySlice: SliceCreator<EntrySlice> = (set, get) => ({
 
   modifyEntry: async (dn, mods) => {
     const profileId = get().activeProfile?.id;
-    const currentEntry = get().selectedEntry;
+    const selected = get().selectedEntry;
+    const isSelected = !!selected && selected.dn.toLowerCase() === dn.toLowerCase();
+    // Snapshot the entry actually being modified (it may not be the selected one)
+    const currentEntry = isSelected ? selected : await api.getEntry(dn).catch(() => null);
 
     // Capture inverse mods (restore old values) before writing
     if (profileId && currentEntry) {
@@ -81,7 +85,7 @@ export const createEntrySlice: SliceCreator<EntrySlice> = (set, get) => ({
         const existing = currentEntry.attributes.find(
           a => a.name.toLowerCase() === mod.attr.toLowerCase()
         );
-        inverseMods.push({ op: "REPLACE", attr: mod.attr, values: existing?.values ?? [] });
+        inverseMods.push(inverseMod(mod, existing?.values ?? []));
       }
       if (inverseMods.length > 0) {
         const record: UndoRecord = {
@@ -99,8 +103,10 @@ export const createEntrySlice: SliceCreator<EntrySlice> = (set, get) => ({
 
     try {
       await api.modifyEntry(dn, mods);
-      const entry = await api.getEntry(dn);
-      set({ selectedEntry: entry });
+      if (isSelected) {
+        const entry = await api.getEntry(dn);
+        set({ selectedEntry: entry });
+      }
       get().addModLog({
         id: crypto.randomUUID(), timestamp: new Date().toISOString(),
         operation: "modify", dn,
