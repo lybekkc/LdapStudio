@@ -64,7 +64,7 @@ cargo test -p ldap-core --features ts export_bindings
 
 ## Frontend State (Zustand)
 
-Single store in `app/src/store/appStore.ts` (`useAppStore`). Key conventions:
+Single store `useAppStore` composed in `app/src/store/appStore.ts` from slices in `app/src/store/slices/` (`connection`, `entry`, `search`, `schema`, `undo`, `ui`); each slice is a `SliceCreator<T>` and may call any action on the combined `AppStore` via `get()`. Persistence helpers live in `store/persistence.ts`, reconnect/keepalive timers and `isConnectionError` in `store/connection.ts`. Add new state to the matching slice (or a new slice + `AppStore` intersection in `slices/types.ts`). Key conventions:
 - All async actions wrap API calls and call `get().triggerReconnect()` on `isConnectionError(e)`
 - **Write guard**: `writeUnlocked` state; components must check this before showing write UI
 - Persistence uses `@tauri-apps/plugin-store`: `profiles.json` (shared), `searches-{profileId}.json`, `undo-{profileId}.json` (per profile)
@@ -79,7 +79,7 @@ Write operations (`modifyEntry`, `deleteEntry`, `addEntry`, `renameEntry`, `modi
 
 - Keepalive: `api.ping()` every 30 s; on `isConnectionError` → `triggerReconnect()`
 - Reconnect: exponential backoff `[2,4,8,16,30,30,...]` seconds, 10 max attempts
-- `isConnectionError()` in `appStore.ts` lists all known disconnect error strings (including Norwegian "ikke tilkoblet" patterns and LDAP error codes 81/91)
+- `isConnectionError()` in `store/connection.ts` lists all known disconnect error strings (including Norwegian "ikke tilkoblet" patterns and LDAP error codes 81/91)
 
 ## Key Files
 
@@ -93,5 +93,7 @@ Write operations (`modifyEntry`, `deleteEntry`, `addEntry`, `renameEntry`, `modi
 | `app/src-tauri/src/lib.rs` | Command registration + plugin setup |
 | `app/src/api/commands.ts` | TypeScript wrappers for all `invoke()` calls |
 | `app/src/types.ts` | Re-exports generated types (`app/src/generated/`) + frontend-only types |
-| `app/src/store/appStore.ts` | Full frontend state + undo/reconnect logic |
+| `app/src/store/appStore.ts` | Composes the Zustand slices into `useAppStore` |
+| `app/src/store/slices/` | Store slices (connection, entry, search, schema, undo, ui) |
+| `app/src/store/persistence.ts` | plugin-store persistence, keychain-safe profiles, `SENSITIVE_ATTRS` |
 

@@ -20,6 +20,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - LDIF import accepted only `attr: value`; `attr:value` (no space, allowed by RFC 2849) is now parsed too
 
 ### Developer
+- Split the 1000-line Zustand store into slices (`store/slices/`) plus `persistence.ts`/`connection.ts`; extracted SearchView and EntryDetails sub-components into `components/search/` and `components/entry/`; unit tests for entry modification diffing
 - Unit tests for the LDIF parser/formatter and schema parsers, an opt-in integration test suite against a real LDAP server (`crates/ldap-core/tests/integration.rs`), and vitest for frontend utilities (`npm test`)
 - TypeScript types are generated from the Rust types with ts-rs (`app/src/generated/`); CI checks they are up to date
 - CI workflow (`ci.yml`): clippy (`-D warnings`) + tests on macOS/Windows/Linux, typecheck + vitest, and integration tests against an OpenLDAP service container

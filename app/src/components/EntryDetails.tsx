@@ -1,126 +1,15 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
-import {
-  Table, Tag, Typography, Spin, Empty, Switch, Tooltip, Space,
-  Button, Input, AutoComplete, App as AntApp, Select,
-} from "antd";
-import {
-  CopyOutlined, CaretDownOutlined, CaretRightOutlined,
-  EditOutlined, SaveOutlined, CloseOutlined, DeleteOutlined,
-  PlusOutlined, BulbOutlined, BookOutlined, LockOutlined, SwapOutlined,
-  ScissorOutlined, ReloadOutlined,
-} from "@ant-design/icons";
-import dayjs from "dayjs";
+import { Table, Tag, Typography, Spin, Empty, Switch, Tooltip, Space, Button, Input, AutoComplete, App as AntApp, Select } from "antd";
+import { CopyOutlined, CaretDownOutlined, CaretRightOutlined, EditOutlined, SaveOutlined, CloseOutlined, DeleteOutlined, PlusOutlined, BulbOutlined, BookOutlined, LockOutlined, SwapOutlined, ScissorOutlined, ReloadOutlined } from "@ant-design/icons";
 import { useAppStore } from "../store/appStore";
 import * as api from "../api/commands";
 import { collectOcAttrs } from "../utils/schema";
-import {
-  isPasswordAttr, isAlreadyHashed, extractScheme,
-  processPasswordMods,
-  HASH_SCHEME_OPTIONS, type HashScheme,
-} from "../utils/ldapPassword";
+import { isPasswordAttr, isAlreadyHashed, extractScheme, processPasswordMods, HASH_SCHEME_OPTIONS, type HashScheme } from "../utils/ldapPassword";
 import RenameEntryModal from "./RenameEntryModal";
-import type { LdapAttribute, LdapMod, SiblingAnalysis } from "../types";
+import type { LdapAttribute, SiblingAnalysis } from "../types";
+import { renderValueWithDate, ocColor, EditMap, buildEditMap, computeMods, computeOcMods } from "./entry/entryHelpers";
 
 const { Text, Paragraph } = Typography;
-
-// ─── Helpers ─────────────────────────────────────────────────────────────────
-
-function isDistinguishedName(value: string): boolean {
-  return value.includes(",") && (value.includes("=") || value.startsWith("dc="));
-}
-
-const GENERALIZED_TIME_RE = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(?:\.\d+)?Z?$/;
-
-function parseGeneralizedTime(value: string): dayjs.Dayjs | null {
-  const m = value.match(GENERALIZED_TIME_RE);
-  if (!m) return null;
-  return dayjs(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}Z`);
-}
-
-function renderValueWithDate(value: string, fmt: string): React.ReactNode {
-  const parsed = parseGeneralizedTime(value);
-  const base = isDistinguishedName(value)
-    ? <Text code style={{ fontSize: 12 }}>{value}</Text>
-    : <span style={{ wordBreak: "break-all" }}>{value}</span>;
-  if (!parsed) return base;
-  return (
-    <span>
-      {value}
-      <Text type="secondary" style={{ fontSize: 11, marginLeft: 8 }}>
-        ({parsed.format(fmt)})
-      </Text>
-    </span>
-  );
-}
-
-const OC_COLORS: Record<string, string> = {
-  top: "default", person: "blue", inetorgperson: "blue",
-  organizationalperson: "blue", organizationalunit: "cyan",
-  organization: "cyan", groupofnames: "purple", groupofuniquenames: "purple",
-  domain: "geekblue", country: "green",
-};
-function ocColor(oc: string) {
-  return OC_COLORS[oc.toLowerCase()] ?? "blue";
-}
-
-// ─── Edit state helpers ───────────────────────────────────────────────────────
-
-type EditMap = Map<string, string[]>; // attrName → current values
-
-function buildEditMap(attrs: LdapAttribute[]): EditMap {
-  const m = new Map<string, string[]>();
-  for (const a of attrs) {
-    if (a.name !== "objectClass") m.set(a.name, [...a.values]);
-  }
-  return m;
-}
-
-function computeMods(original: LdapAttribute[], editMap: EditMap): LdapMod[] {
-  const mods: LdapMod[] = [];
-  const origMap = new Map(
-    original.filter(a => a.name !== "objectClass").map(a => [a.name, a.values])
-  );
-
-  // Modified or deleted attributes
-  for (const [name, origVals] of origMap) {
-    if (!editMap.has(name)) {
-      mods.push({ op: "DELETE", attr: name, values: [] });
-    } else {
-      const newVals = editMap.get(name)!.filter(v => v.trim() !== "");
-      const same = [...origVals].sort().join("\0") === [...newVals].sort().join("\0");
-      if (!same) mods.push({ op: "REPLACE", attr: name, values: newVals });
-    }
-  }
-
-  // New attributes
-  for (const [name, vals] of editMap) {
-    if (!origMap.has(name)) {
-      const clean = vals.filter(v => v.trim() !== "");
-      if (clean.length > 0) mods.push({ op: "ADD", attr: name, values: clean });
-    }
-  }
-  return mods;
-}
-
-/** Diff original objectClasses vs edited list → ADD / DELETE mods for objectClass */
-function computeOcMods(original: string[], edited: string[]): LdapMod[] {
-  const mods: LdapMod[] = [];
-  const origLower = new Set(original.map(s => s.toLowerCase()));
-  const editLower = new Set(edited.map(s => s.toLowerCase()));
-
-  // Added
-  for (const oc of edited) {
-    if (!origLower.has(oc.toLowerCase()))
-      mods.push({ op: "ADD", attr: "objectClass", values: [oc] });
-  }
-  // Removed
-  for (const oc of original) {
-    if (!editLower.has(oc.toLowerCase()))
-      mods.push({ op: "DELETE", attr: "objectClass", values: [oc] });
-  }
-  return mods;
-}
-
 // ─── Component ───────────────────────────────────────────────────────────────
 
 const EntryDetails: React.FC = () => {
@@ -263,7 +152,6 @@ const EntryDetails: React.FC = () => {
     setSiblingAnalysis(null);
   };
 
-
   const updateValue = (attr: string, idx: number, val: string) =>
     setEditMap(prev => {
       const m = new Map(prev!);
@@ -371,7 +259,6 @@ const EntryDetails: React.FC = () => {
         </span>
       ),
     }));
-
 
   // ── View mode columns ────────────────────────────────────────────────────────
 
