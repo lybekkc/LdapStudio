@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
-import { Table, Tag, Typography, Spin, Empty, Switch, Tooltip, Space, Button, Input, AutoComplete, App as AntApp, Select, Segmented } from "antd";
+import { Table, Tag, Typography, Spin, Empty, Switch, Tooltip, Space, Button, Input, AutoComplete, App as AntApp, Select, Segmented, Alert } from "antd";
 import { CopyOutlined, CaretDownOutlined, CaretRightOutlined, EditOutlined, SaveOutlined, CloseOutlined, DeleteOutlined, PlusOutlined, BulbOutlined, BookOutlined, LockOutlined, SwapOutlined, ScissorOutlined, ReloadOutlined, DiffOutlined, SafetyOutlined, TeamOutlined, KeyOutlined, BranchesOutlined } from "@ant-design/icons";
 import { useAppStore } from "../store/appStore";
 import * as api from "../api/commands";
@@ -11,6 +11,8 @@ import SecurityPanel from "./entry/SecurityPanel";
 import { dispatchAppCommand } from "./CommandPalette";
 import PasswordModal, { canHavePassword } from "./entry/PasswordModal";
 import GroupPanel from "./entry/GroupPanel";
+import { REMOTE_CHANGE_EVENT } from "./LiveWatchButton";
+import type { LiveChange } from "../utils/liveWatch";
 import { groupKind } from "../utils/groups";
 import type { LdapAttribute, SiblingAnalysis } from "../types";
 import { renderValueWithDate, ocColor, EditMap, buildEditMap, computeMods, computeOcMods } from "./entry/entryHelpers";
@@ -53,6 +55,20 @@ const EntryDetails: React.FC = () => {
   const saveEditsRef = useRef<(() => void) | null>(null);
 
   const isEditing = editMap !== null;
+
+  // ── Remote change notice (from live watch) ──────────────────────────────────
+  const [remoteChanged, setRemoteChanged] = useState(false);
+  const currentDn = selectedEntry?.dn;
+  useEffect(() => {
+    setRemoteChanged(false);
+    if (!currentDn) return;
+    const dn = currentDn.toLowerCase();
+    const onChange = (e: Event) => {
+      if ((e as CustomEvent<LiveChange[]>).detail.some((c) => c.dn.toLowerCase() === dn)) setRemoteChanged(true);
+    };
+    window.addEventListener(REMOTE_CHANGE_EVENT, onChange);
+    return () => window.removeEventListener(REMOTE_CHANGE_EVENT, onChange);
+  }, [currentDn, selectedEntry]);
 
   // Derive objectClasses here (before early returns) so useMemo below is unconditional
   // When editing, use the live ocEditList so schema hints update in real-time
@@ -371,6 +387,16 @@ const EntryDetails: React.FC = () => {
           </Space>
         </div>
       </div>
+
+      {remoteChanged && (
+        <Alert type="warning" showIcon banner closable onClose={() => setRemoteChanged(false)}
+          message={isEditing
+            ? "This entry was changed on the server while you are editing. Saving may overwrite those changes."
+            : "This entry was changed on the server."}
+          action={!isEditing && (
+            <Button size="small" icon={<ReloadOutlined />} onClick={() => selectEntry(selectedEntry.dn)}>Reload</Button>
+          )} />
+      )}
 
       {/* ── ObjectClass section (collapsible, editable in edit mode) ─────────── */}
       <div style={{ borderBottom: "1px solid #f0f0f0", background: "#fff", flexShrink: 0 }}>

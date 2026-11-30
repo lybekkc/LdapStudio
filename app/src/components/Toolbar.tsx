@@ -10,6 +10,7 @@ import {
   DashboardOutlined,
 } from "@ant-design/icons";
 import { useAppStore } from "../store/appStore";
+import LiveWatchButton from "./LiveWatchButton";
 import { openNewWindow } from "../api/commands";
 import { MAX_RECONNECT_ATTEMPTS } from "../store/appStore";
 import UndoHistoryDrawer from "./UndoHistoryDrawer";
@@ -369,6 +370,7 @@ const Toolbar: React.FC = () => {
             </Tooltip>
           )}
 
+          <LiveWatchButton key={serverInfo.activeBaseDn} />
           <Popover
             content={serverInfoPopover}
             title="Server info"

@@ -175,12 +175,15 @@ pub async fn get_entry(dn: String, window: tauri::Window,
 }
 
 #[tauri::command]
-pub async fn quick_search(base: String, filter: String, limit: Option<i32>, window: tauri::Window,
-    app_state: State<'_, AppState>) -> Result<Vec<LdapEntry>, String> {
+pub async fn quick_search(base: String, filter: String, limit: Option<i32>, attrs: Option<Vec<String>>,
+    window: tauri::Window, app_state: State<'_, AppState>) -> Result<Vec<LdapEntry>, String> {
     let state = app_state.session(window.label()).await;
     let mut g = state.client.lock().await;
+    let attrs: Vec<String> = attrs.unwrap_or_else(|| ["objectClass", "cn", "displayName", "uid", "mail", "description"]
+        .iter().map(|s| s.to_string()).collect());
+    let attrs: Vec<&str> = attrs.iter().map(String::as_str).collect();
     g.as_mut().ok_or("Not connected")?
-        .quick_search(&base, &filter, &["objectClass", "cn", "displayName", "uid", "mail", "description"], limit.unwrap_or(20))
+        .quick_search(&base, &filter, &attrs, limit.unwrap_or(20))
         .await.map_err(err_str)
 }
 

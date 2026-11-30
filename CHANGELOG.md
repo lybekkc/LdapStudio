@@ -12,6 +12,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - When editing a saved profile the password field may be left blank to keep the stored password
 
 ### Added
+- Live updates: optional polling of `modifyTimestamp` (`whenChanged` on AD) under the active base; toolbar badge lists entries changed by others and the entry view warns when the open entry changes on the server
 - Subtree sync: push or pull a subtree between profiles with a dry-run plan (add parents-first, modify, optional delete children-first), DN-value rebasing, ignore list, per-item selection and results; binary attributes are reported and never touched
 - Server status window: root DSE with named extensions/controls, `cn=monitor` metrics with auto-refresh and per-second rates (OpenLDAP, 389-DS/OpenDJ), and contextCSN replication comparison across profiles
 - Set-password dialog: server-side Password Modify extended operation (RFC 3062, incl. server-generated passwords) or client-side SSHA hashing, random generator and strength meter; rootDSE supportedExtension/supportedControl are now read

@@ -64,8 +64,8 @@ export const passwordModify = (userDn: string | null, oldPassword: string | null
 
 export const cancelSearch   = () => invoke<void>("cancel_search");
 /** Small unpaged search (does not disturb the Search tab's paging state). */
-export const quickSearch    = (base: string, filter: string, limit = 20) =>
-  invoke<LdapEntry[]>("quick_search", { base, filter, limit });
+export const quickSearch    = (base: string, filter: string, limit = 20, attrs?: string[]) =>
+  invoke<LdapEntry[]>("quick_search", { base, filter, limit, attrs: attrs ?? null });
 
 export const saveProfile   = (profile: ConnectionProfile) => invoke<void>("save_profile", { profile });
 export const listProfiles  = () => invoke<ConnectionProfile[]>("list_profiles");
