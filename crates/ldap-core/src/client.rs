@@ -335,21 +335,21 @@ impl LdapClient {
         }
         let (rs, _) = result.success().map_err(LdapError::from)?;
 
-        let Some(raw) = rs.into_iter().next() else { return Ok(None) };
-        let entry = SearchEntry::construct(raw);
+        Ok(rs.into_iter().next().map(full_entry))
+    }
 
-        let mut attributes: Vec<LdapAttribute> = entry
-            .attrs
-            .into_iter()
-            .map(|(name, values)| {
-                let is_operational = OPERATIONAL_ATTRS.contains(&name.as_str())
-                    || name.starts_with("ds-") || name.starts_with("pwdPolicy");
-                LdapAttribute { name, values, is_operational }
-            })
-            .collect();
-
-        attributes.sort_by(|a, b| a.name.cmp(&b.name));
-        Ok(Some(LdapEntry { dn: entry.dn, attributes }))
+    /// Read a whole subtree with all user + operational attributes (e.g. `cn=monitor`).
+    /// A missing base yields an empty list; a size-limit hit returns what was read.
+    pub async fn read_subtree(&mut self, base: &str, limit: i32) -> Result<Vec<LdapEntry>, LdapError> {
+        let sr = self.ldap
+            .with_search_options(SearchOptions::new().sizelimit(limit).timelimit(10))
+            .search(base, Scope::Subtree, "(objectClass=*)", vec!["*", "+"])
+            .await?;
+        match sr.1.rc {
+            0 | 4 => Ok(sr.0.into_iter().map(full_entry).collect()),
+            32 => Ok(Vec::new()),
+            rc => Err(LdapError::Operation(format!("LDAP error {rc}: {}", sr.1.text))),
+        }
     }
 
     /// Small, unpaged subtree search returning at most `limit` entries with only
@@ -771,4 +771,19 @@ fn detect_rdn_value_type(value: &str, uuid_re: &Regex, number_re: &Regex) -> Rdn
     } else {
         RdnValueType::FreeText
     }
+}
+
+fn full_entry(raw: ldap3::ResultEntry) -> LdapEntry {
+    let entry = SearchEntry::construct(raw);
+    let mut attributes: Vec<LdapAttribute> = entry
+        .attrs
+        .into_iter()
+        .map(|(name, values)| {
+            let is_operational = OPERATIONAL_ATTRS.contains(&name.as_str())
+                || name.starts_with("ds-") || name.starts_with("pwdPolicy");
+            LdapAttribute { name, values, is_operational }
+        })
+        .collect();
+    attributes.sort_by(|a, b| a.name.cmp(&b.name));
+    LdapEntry { dn: entry.dn, attributes }
 }

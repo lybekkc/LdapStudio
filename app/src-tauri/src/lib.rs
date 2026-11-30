@@ -34,7 +34,7 @@ pub fn run() {
             list_children, list_children_more, get_entry, set_page_size,
             search_page, search_next_page, cancel_search, quick_search,
             get_schema, fetch_remote_schema, fetch_remote_entry,
-            modify_entry, password_modify, delete_entry, add_entry, analyze_siblings, rename_entry,
+            modify_entry, password_modify, read_subtree, delete_entry, add_entry, analyze_siblings, rename_entry,
             save_profile, list_profiles, delete_profile,
             store_profile_password, delete_profile_password,
             modify_schema_entry, apply_schema_change_remote,

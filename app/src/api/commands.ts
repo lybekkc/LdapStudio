@@ -132,6 +132,8 @@ export const importLdif = (
 
 export const fetchRemoteSchema = (profile: ConnectionProfile) =>
   invoke<SchemaInfo>("fetch_remote_schema", { profile });
+export const readSubtree = (base: string, limit?: number) =>
+  invoke<LdapEntry[]>("read_subtree", { base, limit });
 export const fetchRemoteEntry = (profile: ConnectionProfile, dn: string) =>
   invoke<LdapEntry | null>("fetch_remote_entry", { profile, dn });
 

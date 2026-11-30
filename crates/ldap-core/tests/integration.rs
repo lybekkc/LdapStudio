@@ -142,6 +142,14 @@ async fn crud_search_and_schema() {
     let schema = c.get_schema().await.expect("schema");
     assert!(schema.object_classes.iter().any(|oc| oc.name.eq_ignore_ascii_case("inetOrgPerson")));
 
+    let sub = c.read_subtree(&ou, 100).await.expect("read subtree");
+    assert!(sub.iter().any(|e| e.dn.eq_ignore_ascii_case(&renamed)));
+    assert!(sub.iter().all(|e| e.attributes.iter().any(|a| a.name == "entryUUID" && a.is_operational)));
+    let missing = format!("ou=does-not-exist,{base}");
+    assert!(c.read_subtree(&missing, 10).await.expect("missing base").is_empty());
+    let root = c.get_entry("").await.expect("rootDSE");
+    assert!(root.attributes.iter().any(|a| a.name == "namingContexts"));
+
     c.delete_entry(&renamed).await.expect("delete user");
     c.delete_entry(&ou).await.expect("delete ou");
     c.disconnect().await.ok();

@@ -7,6 +7,7 @@ import {
   LoadingOutlined, WifiOutlined, CloseCircleOutlined,
   DownloadOutlined, UploadOutlined, TableOutlined, HistoryOutlined,
   QuestionCircleOutlined, CopyOutlined, ThunderboltOutlined, DiffOutlined, PlusSquareOutlined,
+  DashboardOutlined,
 } from "@ant-design/icons";
 import { useAppStore } from "../store/appStore";
 import { openNewWindow } from "../api/commands";
@@ -21,6 +22,7 @@ const LdifExportDialog = lazy(() => import("./LdifDialog").then(m => ({ default:
 const LdifImportDialog = lazy(() => import("./LdifDialog").then(m => ({ default: m.LdifImportDialog })));
 const CsvExportDialog = lazy(() => import("./CsvExportDialog"));
 const HelpModal = lazy(() => import("./HelpModal"));
+const ServerStatusModal = lazy(() => import("./ServerStatusModal"));
 
 const { Text } = Typography;
 
@@ -68,6 +70,7 @@ const Toolbar: React.FC = () => {
   const [csvExportOpen,  setCsvExportOpen]  = useState(false);
   const [shortcutsOpen,  setShortcutsOpen]  = useState(false);
   const [helpOpen,       setHelpOpen]       = useState(false);
+  const [statusOpen,     setStatusOpen]     = useState(false);
 
   // Listen for global "show-shortcuts" event (triggered by "?" key)
   useEffect(() => {
@@ -86,6 +89,7 @@ const Toolbar: React.FC = () => {
       else if (name === "settings") setSettingsOpen(true);
       else if (name === "shortcuts") setShortcutsOpen(true);
       else if (name === "help") setHelpOpen(true);
+      else if (name === "server-status") setStatusOpen(true);
     };
     window.addEventListener("app-command", handler);
     return () => window.removeEventListener("app-command", handler);
@@ -170,6 +174,8 @@ const Toolbar: React.FC = () => {
           </Text>
         </div>
       ))}
+      <Button size="small" type="link" icon={<DashboardOutlined />} style={{ paddingLeft: 0, marginTop: 6 }}
+        onClick={() => setStatusOpen(true)}>Server status, monitor &amp; replication…</Button>
     </div>
   );
 
@@ -523,6 +529,7 @@ const Toolbar: React.FC = () => {
       {importOpen && <LdifImportDialog open onClose={() => setImportOpen(false)} onImported={refreshDitTree} />}
       {csvExportOpen && <CsvExportDialog open onClose={() => setCsvExportOpen(false)} />}
       {helpOpen && <HelpModal open onClose={() => setHelpOpen(false)} />}
+      {statusOpen && <ServerStatusModal open onClose={() => setStatusOpen(false)} />}
     </Suspense>
     <UndoHistoryDrawer open={historyDrawerOpen} onClose={() => setHistoryDrawerOpen(false)} />
     <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />

@@ -296,6 +296,21 @@ pub async fn fetch_remote_entry(profile: ConnectionProfile, dn: String) -> Resul
     entry
 }
 
+/// Read a monitoring subtree (e.g. `cn=monitor`) with operational attributes.
+#[tauri::command]
+pub async fn read_subtree(
+    base: String,
+    limit: Option<i32>,
+    window: tauri::Window,
+    app_state: State<'_, AppState>,
+) -> Result<Vec<LdapEntry>, String> {
+    let state = app_state.session(window.label()).await;
+    let mut g = state.client.lock().await;
+    g.as_mut().ok_or("Not connected")?
+        .read_subtree(&base, limit.unwrap_or(500).clamp(1, 5000))
+        .await.map_err(err_str)
+}
+
 // ─── Write operations ─────────────────────────────────────────────────────────
 
 /// RFC 3062 Password Modify. Returns the server-generated password, if any.
