@@ -16,6 +16,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **SASL EXTERNAL** — bind with a TLS client certificate
 - **SASL GSSAPI (Kerberos)** — on Windows (SSPI) and Linux (MIT krb5); not available on macOS
 
+### Fixed
+- LDIF import accepted only `attr: value`; `attr:value` (no space, allowed by RFC 2849) is now parsed too
+
+### Developer
+- Unit tests for the LDIF parser/formatter and schema parsers, an opt-in integration test suite against a real LDAP server (`crates/ldap-core/tests/integration.rs`), and vitest for frontend utilities (`npm test`)
+
 ### Changed
 - The old "SASL PLAIN" option was really a simple bind; existing profiles are migrated to Simple Bind
 

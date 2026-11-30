@@ -1,0 +1,129 @@
+//! Integration tests against a real LDAP server.
+//!
+//! Skipped unless `LDAP_TEST_HOST` is set. Example with OpenLDAP in Docker:
+//!
+//! ```sh
+//! docker run -d --name ldaptest -p 3890:389 \
+//!   -e LDAP_ORGANISATION=Example -e LDAP_DOMAIN=example.org -e LDAP_ADMIN_PASSWORD=admin \
+//!   osixia/openldap:1.5.0
+//! LDAP_TEST_HOST=localhost LDAP_TEST_PORT=3890 \
+//!   LDAP_TEST_BIND_DN=cn=admin,dc=example,dc=org LDAP_TEST_PASSWORD=admin \
+//!   LDAP_TEST_BASE_DN=dc=example,dc=org cargo test -p ldap-core --test integration
+//! ```
+
+use ldap_core::*;
+
+fn profile() -> Option<ConnectionProfile> {
+    let host = std::env::var("LDAP_TEST_HOST").ok()?;
+    let env = |k: &str, d: &str| std::env::var(k).unwrap_or_else(|_| d.to_string());
+    Some(ConnectionProfile {
+        name: "integration".into(),
+        host,
+        port: env("LDAP_TEST_PORT", "389").parse().unwrap(),
+        connection_type: ConnectionType::Plain,
+        auth: AuthMethod::SimpleBind {
+            bind_dn: env("LDAP_TEST_BIND_DN", "cn=admin,dc=example,dc=org"),
+            password: env("LDAP_TEST_PASSWORD", "admin"),
+        },
+        base_dn: Some(env("LDAP_TEST_BASE_DN", "dc=example,dc=org")),
+        timeout_secs: 10,
+        ..Default::default()
+    })
+}
+
+macro_rules! require_server {
+    () => {
+        match profile() {
+            Some(p) => p,
+            None => {
+                eprintln!("LDAP_TEST_HOST not set – skipping");
+                return;
+            }
+        }
+    };
+}
+
+fn m(op: ModOp, attr: &str, values: &[&str]) -> LdapMod {
+    LdapMod { op, attr: attr.into(), values: values.iter().map(|v| v.to_string()).collect() }
+}
+
+fn values<'a>(e: &'a LdapEntry, attr: &str) -> Vec<&'a str> {
+    e.attributes
+        .iter()
+        .find(|a| a.name.eq_ignore_ascii_case(attr))
+        .map(|a| a.values.iter().map(String::as_str).collect())
+        .unwrap_or_default()
+}
+
+#[tokio::test]
+async fn crud_search_and_schema() {
+    let p = require_server!();
+    let base = p.base_dn.clone().unwrap();
+    let mut c = LdapClient::connect(&p).await.expect("connect");
+    c.ping().await.expect("ping");
+    assert_eq!(c.server_info.active_base_dn, base);
+
+    let ou_name = format!("it-{}", &uuid::Uuid::new_v4().simple().to_string()[..8]);
+    let ou = format!("ou={ou_name},{base}");
+
+    c.add_entry(&NewEntry {
+        dn: ou.clone(),
+        attributes: vec![
+            m(ModOp::Add, "objectClass", &["top", "organizationalUnit"]),
+            m(ModOp::Add, "ou", &[&ou_name]),
+        ],
+    })
+    .await
+    .expect("add ou");
+
+    let user = format!("cn=Test User,{ou}");
+    c.add_entry(&NewEntry {
+        dn: user.clone(),
+        attributes: vec![
+            m(ModOp::Add, "objectClass", &["inetOrgPerson"]),
+            m(ModOp::Add, "cn", &["Test User"]),
+            m(ModOp::Add, "sn", &["User"]),
+            m(ModOp::Add, "description", &["Ærøå – unicode"]),
+        ],
+    })
+    .await
+    .expect("add user");
+
+    let e = c.get_entry(&user).await.expect("get");
+    assert_eq!(values(&e, "description"), vec!["Ærøå – unicode"]);
+
+    c.modify_entry(&user, vec![m(ModOp::Replace, "mail", &["a@example.org", "b@example.org"])])
+        .await
+        .expect("modify");
+    let e = c.get_entry(&user).await.unwrap();
+    assert_eq!(values(&e, "mail").len(), 2);
+
+    let (children, _) = c.list_children_page(&ou, 100, vec![]).await.expect("children");
+    assert_eq!(children.nodes.len(), 1);
+
+    let page = c
+        .search_page(&base, "(mail=a@example.org)", "sub", 100, true, None, None, None, None)
+        .await
+        .expect("search");
+    assert!(page.entries.iter().any(|e| e.dn.eq_ignore_ascii_case(&user)));
+
+    c.rename_entry(&user, "cn=Renamed", true, None).await.expect("rename");
+    let renamed = format!("cn=Renamed,{ou}");
+    assert!(c.get_entry(&user).await.is_err());
+
+    let schema = c.get_schema().await.expect("schema");
+    assert!(schema.object_classes.iter().any(|oc| oc.name.eq_ignore_ascii_case("inetOrgPerson")));
+
+    c.delete_entry(&renamed).await.expect("delete user");
+    c.delete_entry(&ou).await.expect("delete ou");
+    c.disconnect().await.ok();
+}
+
+#[tokio::test]
+async fn wrong_password_is_rejected() {
+    let mut p = require_server!();
+    if let AuthMethod::SimpleBind { password, .. } = &mut p.auth {
+        *password = "definitely-wrong".into();
+    }
+    assert!(LdapClient::connect(&p).await.is_err());
+}

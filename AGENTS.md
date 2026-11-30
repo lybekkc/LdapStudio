@@ -23,6 +23,14 @@ npm run tauri dev      # hot-reload; first build takes 2–4 min
 npm run tauri build    # release bundle → target/release/bundle/
 ```
 
+**Testing**:
+```bash
+cargo test --workspace                 # unit tests
+cd app && npm test                     # vitest (src/**/__tests__)
+# integration tests (skipped unless LDAP_TEST_HOST is set) – see crates/ldap-core/tests/integration.rs
+LDAP_TEST_HOST=localhost LDAP_TEST_PORT=3890 cargo test -p ldap-core --test integration
+```
+
 **Logging**: Tauri backend emits `tracing` logs. Default filter: `ldap_studio_app=debug,ldap_core=debug`. Override with `RUST_LOG` env var.
 
 **Releasing**: Use `release.sh` at repo root — bumps version, tags, and pushes.

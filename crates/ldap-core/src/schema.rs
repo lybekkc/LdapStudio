@@ -268,5 +268,45 @@ mod tests {
         assert!(at.names.contains(&"cn".to_string()));
         assert_eq!(at.equality.as_deref(), Some("caseIgnoreMatch"));
     }
-}
 
+    #[test]
+    fn object_class_lists_and_extensions() {
+        let s = "( 1.3.6.1.4.1.99.1 NAME 'myPerson' DESC 'has (parens) and $ inside' \
+                 SUP ( inetOrgPerson $ posixAccount ) AUXILIARY \
+                 MUST ( uid $ cn ) MAY ( mail $ description ) X-ORIGIN 'custom' )";
+        let oc = parse_object_class(s).unwrap();
+        assert_eq!(oc.oid, "1.3.6.1.4.1.99.1");
+        assert_eq!(oc.description, "has (parens) and $ inside");
+        assert_eq!(oc.superior, vec!["inetOrgPerson", "posixAccount"]);
+        assert_eq!(oc.kind, ObjectClassKind::Auxiliary);
+        assert_eq!(oc.must_attrs, vec!["uid", "cn"]);
+        assert_eq!(oc.may_attrs, vec!["mail", "description"]);
+    }
+
+    #[test]
+    fn attribute_type_flags_and_usage() {
+        let s = "( 2.5.18.1 NAME 'createTimestamp' EQUALITY generalizedTimeMatch \
+                 SYNTAX 1.3.6.1.4.1.1466.115.121.1.24{64} SINGLE-VALUE NO-USER-MODIFICATION \
+                 USAGE directoryOperation )";
+        let at = parse_attribute_type(s).unwrap();
+        assert!(at.single_value);
+        assert!(at.no_user_modification);
+        assert_eq!(at.usage, AttributeUsage::DirectoryOperation);
+        assert_eq!(at.syntax.as_deref(), Some("1.3.6.1.4.1.1466.115.121.1.24{64}"));
+    }
+
+    #[test]
+    fn syntax_and_matching_rule() {
+        let syn = parse_ldap_syntax("( 1.3.6.1.4.1.1466.115.121.1.15 DESC 'Directory String' )").unwrap();
+        assert_eq!(syn.description, "Directory String");
+        let mr = parse_matching_rule("( 2.5.13.2 NAME 'caseIgnoreMatch' SYNTAX 1.3.6.1.4.1.1466.115.121.1.15 )").unwrap();
+        assert_eq!(mr.name, "caseIgnoreMatch");
+        assert_eq!(mr.syntax_oid, "1.3.6.1.4.1.1466.115.121.1.15");
+    }
+
+    #[test]
+    fn rejects_garbage() {
+        assert!(parse_object_class("not a definition").is_none());
+        assert!(parse_attribute_type("").is_none());
+    }
+}

@@ -169,21 +169,20 @@ fn unfold(content: &str) -> String {
     out
 }
 
+/// Parse `attr: value`, `attr:: base64` or `attr:value` (RFC 2849: space after the colon is optional).
 fn parse_value_line(line: &str) -> Option<(String, String)> {
-    // attr:: base64value
-    if let Some(pos) = line.find(":: ") {
-        let name  = line[..pos].to_string();
-        let raw   = line[pos + 3..].trim();
+    let pos = line.find(':')?;
+    let name = line[..pos].to_string();
+    if name.is_empty() { return None; }
+    let rest = &line[pos + 1..];
+    if let Some(b64) = rest.strip_prefix(':') {
+        let raw = b64.trim();
         let value = b64_decode(raw)
             .and_then(|b| String::from_utf8(b).ok())
             .unwrap_or_else(|| raw.to_string());
         return Some((name, value));
     }
-    // attr: value
-    if let Some(pos) = line.find(": ") {
-        return Some((line[..pos].to_string(), line[pos + 2..].to_string()));
-    }
-    None
+    Some((name, rest.trim_start_matches(' ').to_string()))
 }
 
 /// Parse an LDIF string into a list of operations.
@@ -284,3 +283,140 @@ pub fn parse_ldif(content: &str) -> Vec<LdifOp> {
     ops
 }
 
+
+// ─── Tests ────────────────────────────────────────────────────────────────────
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::types::LdapAttribute;
+
+    fn attr(name: &str, values: &[&str]) -> LdapAttribute {
+        LdapAttribute {
+            name: name.into(),
+            values: values.iter().map(|v| v.to_string()).collect(),
+            is_operational: false,
+        }
+    }
+
+    #[test]
+    fn base64_roundtrip() {
+        for s in ["", "f", "fo", "foo", "foob", "Ærlig talt – ø", "\0\n"] {
+            assert_eq!(b64_decode(&b64_encode(s.as_bytes())).unwrap(), s.as_bytes());
+        }
+        assert_eq!(b64_encode(b"foobar"), "Zm9vYmFy");
+        assert!(b64_decode("abc").is_none());
+    }
+
+    #[test]
+    fn value_line_variants() {
+        assert_eq!(parse_value_line("cn: John"), Some(("cn".into(), "John".into())));
+        assert_eq!(parse_value_line("cn:John"), Some(("cn".into(), "John".into())));
+        assert_eq!(parse_value_line("cn:"), Some(("cn".into(), "".into())));
+        assert_eq!(parse_value_line("cn:: Sm9obg=="), Some(("cn".into(), "John".into())));
+        assert_eq!(
+            parse_value_line("description: a:: b"),
+            Some(("description".into(), "a:: b".into()))
+        );
+        assert_eq!(parse_value_line("no colon"), None);
+    }
+
+    #[test]
+    fn format_encodes_unsafe_values_and_skips_operational() {
+        let e = LdapEntry {
+            dn: "cn=Øyvind,dc=ex".into(),
+            attributes: vec![
+                attr("cn", &["Øyvind"]),
+                attr("description", &[" leading space"]),
+                attr("sn", &["Plain"]),
+                attr("createTimestamp", &["20240101000000Z"]),
+            ],
+        };
+        let out = format_entry(&e, false);
+        assert!(out.starts_with("dn:: "));
+        assert!(out.contains("description:: "));
+        assert!(out.contains("sn: Plain"));
+        assert!(!out.contains("createTimestamp"));
+        assert!(format_entry(&e, true).contains("createTimestamp: 20240101000000Z"));
+    }
+
+    #[test]
+    fn long_lines_are_folded_and_unfolded() {
+        let long = "x".repeat(200);
+        let e = LdapEntry { dn: "cn=a".into(), attributes: vec![attr("description", &[&long])] };
+        let ldif = format_ldif(&[e], false);
+        assert!(ldif.lines().all(|l| l.len() <= LINE_LIMIT));
+        match &parse_ldif(&ldif)[0] {
+            LdifOp::Add { attrs, .. } => assert_eq!(attrs[0].1, long),
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+
+    #[test]
+    fn format_then_parse_roundtrip() {
+        let e = LdapEntry {
+            dn: "uid=jdoe,ou=People,dc=example,dc=com".into(),
+            attributes: vec![
+                attr("objectClass", &["top", "inetOrgPerson"]),
+                attr("cn", &["Jöhn Doe"]),
+                attr("sn", &["Doe"]),
+            ],
+        };
+        let ops = parse_ldif(&format_ldif(&[e.clone()], false));
+        assert_eq!(ops.len(), 1);
+        match &ops[0] {
+            LdifOp::Add { dn, attrs } => {
+                assert_eq!(dn, &e.dn);
+                assert!(attrs.contains(&("cn".into(), "Jöhn Doe".into())));
+                assert_eq!(attrs.iter().filter(|(n, _)| n == "objectClass").count(), 2);
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+
+    #[test]
+    fn parses_changetypes_and_comments() {
+        let ldif = "version: 1\n\n\
+# a comment\n\
+dn: cn=a,dc=ex\n\
+changetype: modify\n\
+replace: mail\n\
+mail: a@ex.com\n\
+mail: b@ex.com\n\
+-\n\
+delete: telephoneNumber\n\
+-\n\
+add: description\n\
+description: hi\n\
+-\n\
+\n\
+dn: cn=b,dc=ex\n\
+changetype: delete\n\
+\n\
+dn: cn=c,dc=ex\n\
+changetype: modrdn\n\
+newrdn: cn=d\n";
+        let ops = parse_ldif(ldif);
+        assert_eq!(ops.len(), 2, "modrdn is skipped");
+        match &ops[0] {
+            LdifOp::Modify { dn, mods } => {
+                assert_eq!(dn, "cn=a,dc=ex");
+                assert_eq!(mods.len(), 3);
+                assert!(matches!(mods[0].op, ModOp::Replace));
+                assert_eq!(mods[0].values, vec!["a@ex.com", "b@ex.com"]);
+                assert!(matches!(mods[1].op, ModOp::Delete));
+                assert!(mods[1].values.is_empty());
+                assert!(matches!(mods[2].op, ModOp::Add));
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        assert!(matches!(&ops[1], LdifOp::Delete { dn } if dn == "cn=b,dc=ex"));
+    }
+
+    #[test]
+    fn operational_attr_detection() {
+        assert!(is_operational_attr("modifyTimestamp"));
+        assert!(is_operational_attr("ds-pwp-last-login-time"));
+        assert!(!is_operational_attr("cn"));
+    }
+}
