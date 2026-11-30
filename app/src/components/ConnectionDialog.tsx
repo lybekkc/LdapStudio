@@ -99,6 +99,7 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({ initialValues, o
   const connectionType = Form.useWatch("connectionType", form);
 
   const defaultPort = connectionType === "LDAPS" ? 636 : 389;
+  const hasStoredPassword = !!initialValues && initialValues.auth.kind !== "ANONYMOUS";
 
   const handleConnect = async () => {
     const values = await form.validateFields();
@@ -174,8 +175,13 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({ initialValues, o
       )}
 
       {(authKind === "SIMPLE_BIND" || authKind === "SASL_PLAIN") && (
-        <Form.Item name="password" label="Password" rules={[{ required: true }]}>
-          <Input.Password />
+        <Form.Item
+          name="password"
+          label="Password"
+          rules={[{ required: !hasStoredPassword }]}
+          extra={hasStoredPassword ? "Stored securely in the system keychain – leave blank to keep it" : undefined}
+        >
+          <Input.Password placeholder={hasStoredPassword ? "••••••••" : undefined} />
         </Form.Item>
       )}
 

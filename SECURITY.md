@@ -34,8 +34,11 @@ This is in accordance with the [MIT License](LICENSE) under which the project is
 
 4. **Verify changes** — check that changes are correct afterwards
 
-5. **Do not store sensitive information in profile passwords** on shared machines —
-   connection profiles (incl. passwords) are stored locally in Tauri's app data folder
+5. **Profile passwords are stored in the OS credential store** (macOS Keychain,
+   Windows Credential Manager, Linux Secret Service such as GNOME Keyring / KWallet).
+   Other profile settings are stored in Tauri's app data folder (`profiles.json`).
+   If no credential store is available (e.g. a headless Linux session), the password
+   falls back to `profiles.json` in plain text — avoid saving passwords on such machines
 
 ---
 

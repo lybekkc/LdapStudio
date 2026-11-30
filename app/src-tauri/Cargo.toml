@@ -24,4 +24,6 @@ serde_json         = { workspace = true }
 thiserror          = { workspace = true }
 tracing            = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+# macOS Keychain, Windows Credential Manager, Linux Secret Service (D-Bus vendored → no extra system packages)
+keyring            = { version = "3.6", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust", "vendored"] }
 

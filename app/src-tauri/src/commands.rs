@@ -8,6 +8,7 @@ use std::collections::HashSet;
 use tauri::State;
 use tokio_util::sync::CancellationToken;
 
+use crate::secrets;
 use crate::state::{err_str, AppState};
 
 // ─── Connection ───────────────────────────────────────────────────────────────
@@ -17,7 +18,7 @@ pub async fn connect(
     profile: ConnectionProfile,
     state: State<'_, AppState>,
 ) -> Result<ServerInfo, String> {
-    let client = LdapClient::connect(&profile).await.map_err(err_str)?;
+    let client = LdapClient::connect(&secrets::with_stored_password(profile).await).await.map_err(err_str)?;
     let info = client.server_info.clone();
     *state.client.lock().await = Some(client);
     tracing::info!("Connected – base DN: {}", info.active_base_dn);
@@ -83,7 +84,7 @@ pub async fn apply_schema_change_remote(
     old_raw:    String,
     new_raw:    String,
 ) -> Result<(), String> {
-    let mut client = LdapClient::connect(&profile).await.map_err(err_str)?;
+    let mut client = LdapClient::connect(&secrets::with_stored_password(profile).await).await.map_err(err_str)?;
     client
         .modify_schema_entry(&schema_dn, &attr_name, &old_raw, &new_raw)
         .await
@@ -213,7 +214,7 @@ pub async fn get_schema(state: State<'_, AppState>) -> Result<SchemaInfo, String
 /// Used by the Compare Schema feature — does not affect the active connection.
 #[tauri::command]
 pub async fn fetch_remote_schema(profile: ConnectionProfile) -> Result<SchemaInfo, String> {
-    let mut client = LdapClient::connect(&profile).await.map_err(err_str)?;
+    let mut client = LdapClient::connect(&secrets::with_stored_password(profile).await).await.map_err(err_str)?;
     let schema = client.get_schema().await.map_err(err_str)?;
     let _ = client.disconnect().await;
     Ok(schema)
@@ -276,6 +277,18 @@ pub async fn analyze_siblings(
     let mut g = state.client.lock().await;
     g.as_mut().ok_or("Not connected")?
         .analyze_siblings(&parent_dn, size).await.map_err(err_str)
+}
+
+// ─── Profile passwords (OS keychain) ──────────────────────────────────────────
+
+#[tauri::command]
+pub async fn store_profile_password(profile_id: String, password: String) -> Result<(), String> {
+    secrets::set_password(profile_id, password).await
+}
+
+#[tauri::command]
+pub async fn delete_profile_password(profile_id: String) -> Result<(), String> {
+    secrets::delete_password(profile_id).await
 }
 
 // ─── Profiles ─────────────────────────────────────────────────────────────────

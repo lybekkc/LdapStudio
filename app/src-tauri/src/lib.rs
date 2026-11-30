@@ -1,4 +1,5 @@
 mod commands;
+mod secrets;
 mod state;
 
 use state::AppState;
@@ -25,6 +26,7 @@ pub fn run() {
             get_schema, fetch_remote_schema,
             modify_entry, delete_entry, add_entry, analyze_siblings, rename_entry,
             save_profile, list_profiles, delete_profile,
+            store_profile_password, delete_profile_password,
             modify_schema_entry, apply_schema_change_remote,
             export_ldif, export_entries, import_ldif,
         ])

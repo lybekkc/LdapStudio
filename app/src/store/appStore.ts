@@ -108,9 +108,29 @@ async function persistProfiles(profiles: ConnectionProfile[]) {
   await store.save();
 }
 
+/**
+ * Moves the profile's password into the OS keychain and returns the profile with
+ * an empty password (safe to persist). If the keychain is unavailable (e.g. no
+ * Secret Service on Linux), the password is kept inline as a fallback.
+ */
+async function secureProfile(p: ConnectionProfile): Promise<ConnectionProfile> {
+  if (p.auth.kind === "ANONYMOUS" || !p.auth.password) return p;
+  try {
+    await api.storeProfilePassword(p.id, p.auth.password);
+    return { ...p, auth: { ...p.auth, password: "" } };
+  } catch (e) {
+    console.warn("OS keychain unavailable – keeping password in profiles.json:", e);
+    return p;
+  }
+}
+
 async function loadPersistedProfiles(): Promise<ConnectionProfile[]> {
   const store = await getStore();
-  return (await store.get<ConnectionProfile[]>(PROFILES_KEY)) ?? [];
+  const raw = (await store.get<ConnectionProfile[]>(PROFILES_KEY)) ?? [];
+  // Migrate plaintext passwords from older versions into the keychain
+  const secured = await Promise.all(raw.map(secureProfile));
+  if (secured.some((p, i) => p !== raw[i])) await persistProfiles(secured);
+  return secured;
 }
 
 // ─── Per-profile saved searches ──────────────────────────────────────────────
@@ -805,7 +825,11 @@ export const useAppStore = create<AppStore>((set, get) => ({
     set({ profiles });
   },
 
-  saveProfile: async (p) => {
+  saveProfile: async (input) => {
+    if (input.auth.kind === "ANONYMOUS") {
+      await api.deleteProfilePassword(input.id).catch((e) => console.warn("Could not remove keychain entry:", e));
+    }
+    const p = await secureProfile(input);
     const current = get().profiles;
     const existing = current.findIndex((x) => x.id === p.id);
     const updated =
@@ -820,6 +844,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const updated = get().profiles.filter((p) => p.id !== id);
     set({ profiles: updated });
     await persistProfiles(updated);
+    await api.deleteProfilePassword(id).catch((e) => console.warn("Could not remove keychain entry:", e));
   },
 
   // ─── Saved searches ────────────────────────────────────────────────────────

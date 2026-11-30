@@ -56,6 +56,12 @@ export const saveProfile   = (profile: ConnectionProfile) => invoke<void>("save_
 export const listProfiles  = () => invoke<ConnectionProfile[]>("list_profiles");
 export const deleteProfile = (id: string) => invoke<void>("delete_profile", { id });
 
+/** Passwords live in the OS keychain; the backend fills them in on connect when the profile's password is empty. */
+export const storeProfilePassword  = (profileId: string, password: string) =>
+  invoke<void>("store_profile_password", { profileId, password });
+export const deleteProfilePassword = (profileId: string) =>
+  invoke<void>("delete_profile_password", { profileId });
+
 // ─── Write operations ────────────────────────────────────────────────────────
 
 export const modifyEntry = (dn: string, mods: LdapMod[]) =>

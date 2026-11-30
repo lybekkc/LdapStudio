@@ -56,6 +56,7 @@ Single store in `app/src/store/appStore.ts` (`useAppStore`). Key conventions:
 - All async actions wrap API calls and call `get().triggerReconnect()` on `isConnectionError(e)`
 - **Write guard**: `writeUnlocked` state; components must check this before showing write UI
 - Persistence uses `@tauri-apps/plugin-store`: `profiles.json` (shared), `searches-{profileId}.json`, `undo-{profileId}.json` (per profile)
+- **Profile passwords are never persisted in `profiles.json`**: `saveProfile` moves them to the OS keychain (`store_profile_password`) and stores an empty password; backend commands that connect with a profile call `secrets::with_stored_password()` to fill it back in
 - `ditTreeVersion` is an integer incremented to signal full DIT tree reload without prop drilling
 
 ## Undo System
