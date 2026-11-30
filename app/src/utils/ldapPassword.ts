@@ -89,3 +89,39 @@ export async function processPasswordMods(
   );
 }
 
+
+// Ambiguous characters (0/O, 1/l/I) left out so generated passwords can be read aloud
+const PW_SETS = ["ABCDEFGHJKLMNPQRSTUVWXYZ", "abcdefghijkmnopqrstuvwxyz", "23456789", "!#$%&*+-=?@_"];
+
+/** Uniform random integer in [0, max) using rejection sampling (no modulo bias). */
+function randInt(max: number): number {
+  const limit = Math.floor(0x1_0000_0000 / max) * max;
+  const buf = new Uint32Array(1);
+  do crypto.getRandomValues(buf); while (buf[0] >= limit);
+  return buf[0] % max;
+}
+
+/** Cryptographically random password containing every character class. */
+export function generatePassword(length = 20): string {
+  const n = Math.max(length, PW_SETS.length);
+  const all = PW_SETS.join("");
+  const pick = (set: string) => set[randInt(set.length)];
+  const chars = PW_SETS.map(pick);
+  while (chars.length < n) chars.push(pick(all));
+  // Fisher–Yates so the guaranteed classes aren't always first
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = randInt(i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join("");
+}
+
+/** Rough entropy estimate in bits (character-pool × length). */
+export function passwordEntropy(pw: string): number {
+  let pool = 0;
+  if (/[a-z]/.test(pw)) pool += 26;
+  if (/[A-Z]/.test(pw)) pool += 26;
+  if (/[0-9]/.test(pw)) pool += 10;
+  if (/[^A-Za-z0-9]/.test(pw)) pool += 33;
+  return pool ? Math.round(pw.length * Math.log2(pool)) : 0;
+}

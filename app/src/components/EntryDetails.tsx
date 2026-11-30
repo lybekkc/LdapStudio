@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { Table, Tag, Typography, Spin, Empty, Switch, Tooltip, Space, Button, Input, AutoComplete, App as AntApp, Select, Segmented } from "antd";
-import { CopyOutlined, CaretDownOutlined, CaretRightOutlined, EditOutlined, SaveOutlined, CloseOutlined, DeleteOutlined, PlusOutlined, BulbOutlined, BookOutlined, LockOutlined, SwapOutlined, ScissorOutlined, ReloadOutlined, DiffOutlined, SafetyOutlined, TeamOutlined } from "@ant-design/icons";
+import { CopyOutlined, CaretDownOutlined, CaretRightOutlined, EditOutlined, SaveOutlined, CloseOutlined, DeleteOutlined, PlusOutlined, BulbOutlined, BookOutlined, LockOutlined, SwapOutlined, ScissorOutlined, ReloadOutlined, DiffOutlined, SafetyOutlined, TeamOutlined, KeyOutlined } from "@ant-design/icons";
 import { useAppStore } from "../store/appStore";
 import * as api from "../api/commands";
 import { collectOcAttrs } from "../utils/schema";
@@ -8,6 +8,7 @@ import { isPasswordAttr, isAlreadyHashed, extractScheme, processPasswordMods, HA
 import RenameEntryModal from "./RenameEntryModal";
 import CompareEntryModal from "./entry/CompareEntryModal";
 import SecurityPanel from "./entry/SecurityPanel";
+import PasswordModal, { canHavePassword } from "./entry/PasswordModal";
 import GroupPanel from "./entry/GroupPanel";
 import { groupKind } from "../utils/groups";
 import type { LdapAttribute, SiblingAnalysis } from "../types";
@@ -31,6 +32,7 @@ const EntryDetails: React.FC = () => {
   const [showNewAttr, setShowNewAttr]         = useState(false);
   const [renameOpen, setRenameOpen]           = useState(false);
   const [compareOpen, setCompareOpen]         = useState(false);
+  const [passwordOpen, setPasswordOpen]       = useState(false);
   const [detailView, setDetailView]           = useState<"attributes" | "security" | "groups">("attributes");
 
   // Sibling analysis for edit-mode hints
@@ -335,6 +337,11 @@ const EntryDetails: React.FC = () => {
                 <Tooltip title={isReadOnly ? "Read-only" : "Rename / Move entry"}>
                   <Button size="small" icon={<SwapOutlined />} onClick={() => setRenameOpen(true)} disabled={isReadOnly} />
                 </Tooltip>
+                {canHavePassword(selectedEntry) && (
+                  <Tooltip title={isReadOnly ? "Read-only" : "Set password"}>
+                    <Button size="small" icon={<KeyOutlined />} onClick={() => setPasswordOpen(true)} disabled={isReadOnly} />
+                  </Tooltip>
+                )}
                 <Tooltip title="Compare with another server">
                   <Button size="small" icon={<DiffOutlined />} onClick={() => setCompareOpen(true)} />
                 </Tooltip>
@@ -851,6 +858,9 @@ const EntryDetails: React.FC = () => {
         </div>
       )}
     </div>
+    {passwordOpen && selectedEntry && (
+      <PasswordModal entry={selectedEntry} open={passwordOpen} onClose={() => setPasswordOpen(false)} />
+    )}
     {compareOpen && selectedEntry && (
       <CompareEntryModal
         open={compareOpen}

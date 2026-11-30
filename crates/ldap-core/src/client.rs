@@ -118,6 +118,7 @@ impl LdapClient {
             "*", "+",
             "vendorName", "vendorVersion",
             "namingContexts", "supportedLDAPVersion", "supportedSASLMechanisms",
+            "supportedExtension", "supportedControl",
             // Active Directory uses defaultNamingContext; some servers use lowercase variants
             "defaultNamingContext", "rootDomainNamingContext",
         ];
@@ -134,6 +135,8 @@ impl LdapClient {
         let mut vendor_version = None;
         let mut supported_versions = Vec::new();
         let mut supported_sasl = Vec::new();
+        let mut supported_extensions = Vec::new();
+        let mut supported_controls = Vec::new();
 
         if let Some(raw) = rs.into_iter().next() {
             let entry = SearchEntry::construct(raw);
@@ -163,6 +166,8 @@ impl LdapClient {
             vendor_version  = get_first("vendorVersion");
             supported_versions = get_attr("supportedLDAPVersion");
             supported_sasl     = get_attr("supportedSASLMechanisms");
+            supported_extensions = get_attr("supportedExtension");
+            supported_controls   = get_attr("supportedControl");
 
             tracing::info!(
                 "rootDSE — namingContexts: {:?}, vendorName: {:?}, vendorVersion: {:?}",
@@ -189,6 +194,8 @@ impl LdapClient {
             naming_contexts,
             supported_ldap_versions: supported_versions,
             supported_sasl_mechanisms: supported_sasl,
+            supported_extensions,
+            supported_controls,
             active_base_dn,
         })
     }
@@ -394,6 +401,27 @@ impl LdapClient {
 
         tracing::info!("Modified entry: {}", dn);
         Ok(())
+    }
+
+    /// RFC 3062 Password Modify extended operation. `user_dn = None` changes the
+    /// bound user's own password; `new_password = None` asks the server to
+    /// generate one, which is returned.
+    pub async fn password_modify(
+        &mut self,
+        user_dn: Option<&str>,
+        old_password: Option<&str>,
+        new_password: Option<&str>,
+    ) -> Result<Option<String>, LdapError> {
+        use ldap3::exop::{PasswordModify, PasswordModifyResp};
+        let (exop, _res) = self
+            .ldap
+            .extended(PasswordModify { user_id: user_dn, old_pass: old_password, new_pass: new_password })
+            .await?
+            .success()
+            .map_err(LdapError::from)?;
+        tracing::info!("Password modified for {}", user_dn.unwrap_or("<bound user>"));
+        // The response value is only present when the server generated a password
+        Ok(exop.val.as_ref().map(|_| exop.parse::<PasswordModifyResp>().gen_pass))
     }
 
     /// Delete an entry by DN.

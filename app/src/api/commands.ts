@@ -58,6 +58,10 @@ function parseAttrs(raw?: string): string[] {
   return raw.split(/[,\s]+/).map(s => s.trim()).filter(Boolean);
 }
 
+/** RFC 3062 Password Modify; omit newPassword to let the server generate one (returned). */
+export const passwordModify = (userDn: string | null, oldPassword: string | null, newPassword: string | null) =>
+  invoke<string | null>("password_modify", { userDn, oldPassword, newPassword });
+
 export const cancelSearch   = () => invoke<void>("cancel_search");
 /** Small unpaged search (does not disturb the Search tab's paging state). */
 export const quickSearch    = (base: string, filter: string, limit = 20) =>

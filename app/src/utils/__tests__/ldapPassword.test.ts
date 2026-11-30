@@ -47,3 +47,22 @@ describe("ldapPassword", () => {
     expect(out[1].values).toEqual(["plain"]);
   });
 });
+
+describe("generatePassword", () => {
+  it("has the requested length and every character class", async () => {
+    const { generatePassword, passwordEntropy } = await import("../ldapPassword");
+    for (let i = 0; i < 50; i++) {
+      const p = generatePassword(16);
+      expect(p).toHaveLength(16);
+      expect(p).toMatch(/[A-Z]/);
+      expect(p).toMatch(/[a-z]/);
+      expect(p).toMatch(/[0-9]/);
+      expect(p).toMatch(/[^A-Za-z0-9]/);
+      expect(p).not.toMatch(/[0O1lI]/);
+    }
+    expect(new Set(Array.from({ length: 20 }, () => generatePassword())).size).toBe(20);
+    expect(passwordEntropy("")).toBe(0);
+    expect(passwordEntropy("abcdefgh")).toBe(38);
+    expect(passwordEntropy(generatePassword(20))).toBeGreaterThan(120);
+  });
+});

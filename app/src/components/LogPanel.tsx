@@ -69,6 +69,7 @@ const OP_COLOR: Record<string, string> = {
   delete: "#cf1322",
   rename: "#722ed1",
   schema: "#0958d9",
+  password: "#c41d7f",
 };
 
 const ModLogItem: React.FC<{ entry: ModLogEntry }> = ({ entry }) => {

@@ -106,7 +106,7 @@ export interface SearchLogEntry {
 export interface ModLogEntry {
   id: string;
   timestamp: string;
-  operation: "add" | "modify" | "delete" | "rename" | "schema";
+  operation: "add" | "modify" | "delete" | "rename" | "schema" | "password";
   dn: string;
   details: string;
   success: boolean;

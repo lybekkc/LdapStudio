@@ -12,6 +12,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - When editing a saved profile the password field may be left blank to keep the stored password
 
 ### Added
+- Set-password dialog: server-side Password Modify extended operation (RFC 3062, incl. server-generated passwords) or client-side SSHA hashing, random generator and strength meter; rootDSE supportedExtension/supportedControl are now read
 - **Group manager** — new *Members* / *Groups* view on entries: add members by searching names, uids or e-mail; remove members (guards the last required `member`); see effective members through nested groups (cycle-safe); for users, list and edit group memberships (groupOfNames, groupOfUniqueNames, posixGroup/memberUid, Active Directory)
 - **Entry templates** in *Create new entry* — built-in user, POSIX user, group and OU templates (only shown when the server schema supports them) with auto-derived cn/uid/homeDirectory, syntax validation (DN, e-mail, numbers, paths), and *Save as template* for your own templates (passwords never stored)
 - **Command palette** (⌘K / Ctrl+K) — fuzzy-search all commands, saved searches and connection profiles; type a name to find entries in the directory or paste a DN to jump straight to it

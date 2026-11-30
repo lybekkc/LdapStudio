@@ -97,6 +97,12 @@ pub struct ServerInfo {
     pub naming_contexts: Vec<String>,
     pub supported_ldap_versions: Vec<String>,
     pub supported_sasl_mechanisms: Vec<String>,
+    /// OIDs from rootDSE `supportedExtension`
+    #[serde(default)]
+    pub supported_extensions: Vec<String>,
+    /// OIDs from rootDSE `supportedControl`
+    #[serde(default)]
+    pub supported_controls: Vec<String>,
     pub active_base_dn: String,
 }
 

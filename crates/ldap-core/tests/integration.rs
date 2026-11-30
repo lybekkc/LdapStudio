@@ -98,6 +98,21 @@ async fn crud_search_and_schema() {
     let e = c.get_entry(&user).await.unwrap();
     assert_eq!(values(&e, "mail").len(), 2);
 
+    // RFC 3062 password modify: explicit password, then bind as the user
+    let gen = c.password_modify(Some(&user), None, Some("N3w-pass!")).await.expect("passmod");
+    assert!(gen.is_none());
+    let mut up = p.clone();
+    up.base_dn = Some(base.clone());
+    if let AuthMethod::SimpleBind { bind_dn, password } = &mut up.auth {
+        *bind_dn = user.clone();
+        *password = "N3w-pass!".into();
+    }
+    LdapClient::connect(&up).await.expect("bind with new password").disconnect().await.ok();
+    if c.server_info.supported_extensions.iter().any(|o| o == "1.3.6.1.4.1.4203.1.11.1") {
+        let gen = c.password_modify(Some(&user), None, None).await.expect("generated passmod");
+        assert!(gen.is_some_and(|g| !g.is_empty()));
+    }
+
     let (children, _) = c.list_children_page(&ou, 100, vec![]).await.expect("children");
     assert_eq!(children.nodes.len(), 1);
 

@@ -298,6 +298,26 @@ pub async fn fetch_remote_entry(profile: ConnectionProfile, dn: String) -> Resul
 
 // ─── Write operations ─────────────────────────────────────────────────────────
 
+/// RFC 3062 Password Modify. Returns the server-generated password, if any.
+#[tauri::command]
+pub async fn password_modify(
+    user_dn: Option<String>,
+    old_password: Option<String>,
+    new_password: Option<String>,
+    window: tauri::Window,
+    app_state: State<'_, AppState>,
+) -> Result<Option<String>, String> {
+    let state = app_state.session(window.label()).await;
+    let mut g = state.client.lock().await;
+    g.as_mut().ok_or("Not connected")?
+        .password_modify(
+            user_dn.as_deref().filter(|s| !s.is_empty()),
+            old_password.as_deref().filter(|s| !s.is_empty()),
+            new_password.as_deref().filter(|s| !s.is_empty()),
+        )
+        .await.map_err(err_str)
+}
+
 #[tauri::command]
 pub async fn modify_entry(
     dn: String,
