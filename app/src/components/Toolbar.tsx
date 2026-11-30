@@ -23,6 +23,7 @@ const LdifImportDialog = lazy(() => import("./LdifDialog").then(m => ({ default:
 const CsvExportDialog = lazy(() => import("./CsvExportDialog"));
 const HelpModal = lazy(() => import("./HelpModal"));
 const ServerStatusModal = lazy(() => import("./ServerStatusModal"));
+const SubtreeSyncModal = lazy(() => import("./SubtreeSyncModal"));
 
 const { Text } = Typography;
 
@@ -71,6 +72,7 @@ const Toolbar: React.FC = () => {
   const [shortcutsOpen,  setShortcutsOpen]  = useState(false);
   const [helpOpen,       setHelpOpen]       = useState(false);
   const [statusOpen,     setStatusOpen]     = useState(false);
+  const [syncBase,       setSyncBase]       = useState<string | null>(null);
 
   // Listen for global "show-shortcuts" event (triggered by "?" key)
   useEffect(() => {
@@ -90,6 +92,10 @@ const Toolbar: React.FC = () => {
       else if (name === "shortcuts") setShortcutsOpen(true);
       else if (name === "help") setHelpOpen(true);
       else if (name === "server-status") setStatusOpen(true);
+      else if (name === "subtree-sync") {
+        const s = useAppStore.getState();
+        setSyncBase((e as CustomEvent).detail?.detail ?? s.selectedDn ?? s.serverInfo?.activeBaseDn ?? "");
+      }
     };
     window.addEventListener("app-command", handler);
     return () => window.removeEventListener("app-command", handler);
@@ -530,6 +536,7 @@ const Toolbar: React.FC = () => {
       {csvExportOpen && <CsvExportDialog open onClose={() => setCsvExportOpen(false)} />}
       {helpOpen && <HelpModal open onClose={() => setHelpOpen(false)} />}
       {statusOpen && <ServerStatusModal open onClose={() => setStatusOpen(false)} />}
+      {syncBase !== null && <SubtreeSyncModal open baseDn={syncBase} onClose={() => setSyncBase(null)} />}
     </Suspense>
     <UndoHistoryDrawer open={historyDrawerOpen} onClose={() => setHistoryDrawerOpen(false)} />
     <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />

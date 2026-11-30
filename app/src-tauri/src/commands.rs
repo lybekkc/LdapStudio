@@ -1,6 +1,7 @@
 use ldap_core::{
     ChildrenPage, ConnectionProfile, LdapClient, LdifEntryResult, LdifImportResult,
-    LdapEntry, LdapMod, NewEntry, SchemaInfo, SearchPage, ServerInfo, SiblingAnalysis,
+    BatchOp, BatchOpResult, LdapEntry, LdapMod, NewEntry, SchemaInfo, SearchPage, ServerInfo,
+    SiblingAnalysis, SubtreeRead,
 };
 use ldap_core::ldif::{format_ldif, parse_ldif, LdifOp};
 use ldap3::{Mod, Scope, SearchEntry};
@@ -309,6 +310,56 @@ pub async fn read_subtree(
     g.as_mut().ok_or("Not connected")?
         .read_subtree(&base, limit.unwrap_or(500).clamp(1, 5000))
         .await.map_err(err_str)
+}
+
+/// Read a subtree's user attributes from the active connection (`profile` = None)
+/// or from another profile, for subtree comparison / sync.
+#[tauri::command]
+pub async fn read_subtree_entries(
+    profile: Option<ConnectionProfile>,
+    base: String,
+    limit: Option<usize>,
+    window: tauri::Window,
+    app_state: State<'_, AppState>,
+) -> Result<SubtreeRead, String> {
+    let limit = limit.unwrap_or(10_000).clamp(1, 100_000);
+    match profile {
+        Some(p) => {
+            let mut client = LdapClient::connect(&secrets::with_stored_password(p).await).await.map_err(err_str)?;
+            let r = client.read_subtree_user(&base, limit).await.map_err(err_str);
+            let _ = client.disconnect().await;
+            r
+        }
+        None => {
+            let state = app_state.session(window.label()).await;
+            let mut g = state.client.lock().await;
+            g.as_mut().ok_or("Not connected")?.read_subtree_user(&base, limit).await.map_err(err_str)
+        }
+    }
+}
+
+/// Apply a batch of add/modify/delete operations on the active connection
+/// (`profile` = None) or on another profile. Failures don't stop the batch.
+#[tauri::command]
+pub async fn apply_batch(
+    profile: Option<ConnectionProfile>,
+    ops: Vec<BatchOp>,
+    window: tauri::Window,
+    app_state: State<'_, AppState>,
+) -> Result<Vec<BatchOpResult>, String> {
+    match profile {
+        Some(p) => {
+            let mut client = LdapClient::connect(&secrets::with_stored_password(p).await).await.map_err(err_str)?;
+            let r = client.apply_batch(ops).await;
+            let _ = client.disconnect().await;
+            Ok(r)
+        }
+        None => {
+            let state = app_state.session(window.label()).await;
+            let mut g = state.client.lock().await;
+            Ok(g.as_mut().ok_or("Not connected")?.apply_batch(ops).await)
+        }
+    }
 }
 
 // ─── Write operations ─────────────────────────────────────────────────────────

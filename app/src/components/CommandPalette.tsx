@@ -6,7 +6,7 @@ import {
   ApiOutlined, DisconnectOutlined, PlusSquareOutlined, HistoryOutlined, DownloadOutlined,
   UploadOutlined, TableOutlined, SettingOutlined, QuestionCircleOutlined, ReloadOutlined,
   FileTextOutlined, AimOutlined, LockOutlined, UnlockOutlined,
-  DashboardOutlined,
+  DashboardOutlined, BranchesOutlined,
 } from "@ant-design/icons";
 import { useAppStore } from "../store/appStore";
 import * as api from "../api/commands";
@@ -118,6 +118,7 @@ const CommandPalette: React.FC = () => {
         { id: "history", group: "Actions", label: "Show undo history", hint: isMac ? "⌘H" : "Ctrl+H", icon: <HistoryOutlined />, run: () => setHistoryDrawerOpen(true) },
         { id: "ldif-export", group: "Actions", label: "Export LDIF…", icon: <DownloadOutlined />, run: () => dispatchAppCommand("ldif-export") },
         { id: "ldif-import", group: "Actions", label: "Import LDIF…", icon: <UploadOutlined />, run: () => dispatchAppCommand("ldif-import") },
+        { id: "subtree-sync", group: "Actions", label: "Sync subtree with another server…", icon: <BranchesOutlined />, run: () => dispatchAppCommand("subtree-sync") },
         { id: "server-status", group: "Actions", label: "Server status, monitor & replication…", icon: <DashboardOutlined />, run: () => dispatchAppCommand("server-status") },
         { id: "csv-export", group: "Actions", label: "Export CSV / Excel…", icon: <TableOutlined />, run: () => dispatchAppCommand("csv-export") },
       );

@@ -8,6 +8,8 @@ import type { LdapMod } from "./generated/LdapMod";
 
 export type { AttributeType } from "./generated/AttributeType";
 export type { AttributeUsage } from "./generated/AttributeUsage";
+export type { BatchOp } from "./generated/BatchOp";
+export type { BatchOpResult } from "./generated/BatchOpResult";
 export type { AuthMethod } from "./generated/AuthMethod";
 export type { ChildrenPage } from "./generated/ChildrenPage";
 export type { ConnectionType } from "./generated/ConnectionType";
@@ -28,6 +30,8 @@ export type { RdnValueType } from "./generated/RdnValueType";
 export type { SchemaInfo } from "./generated/SchemaInfo";
 export type { SearchPage } from "./generated/SearchPage";
 export type { ServerInfo } from "./generated/ServerInfo";
+export type { SubtreeEntry } from "./generated/SubtreeEntry";
+export type { SubtreeRead } from "./generated/SubtreeRead";
 export type { SiblingAnalysis } from "./generated/SiblingAnalysis";
 export type { LdapMod, TlsOptions };
 

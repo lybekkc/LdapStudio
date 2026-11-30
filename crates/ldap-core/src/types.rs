@@ -187,6 +187,46 @@ pub struct NewEntry {
     pub attributes: Vec<LdapMod>,
 }
 
+// ─── Subtree sync ─────────────────────────────────────────────────────────────
+
+/// An entry read for subtree comparison. `binary_attributes` lists attributes that
+/// had non-UTF-8 values and are therefore absent from `attributes`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct SubtreeEntry {
+    pub dn:                String,
+    pub attributes:        Vec<LdapAttribute>,
+    pub binary_attributes: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct SubtreeRead {
+    pub entries:   Vec<SubtreeEntry>,
+    /// The entry limit was reached before the whole subtree was read
+    pub truncated: bool,
+}
+
+/// One write in a batch; batches continue past failures.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(tag = "kind", rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum BatchOp {
+    Add    { entry: NewEntry },
+    Modify { dn: String, mods: Vec<LdapMod> },
+    Delete { dn: String },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct BatchOpResult {
+    pub ok:    bool,
+    pub error: Option<String>,
+}
+
 // ─── Sibling analysis ─────────────────────────────────────────────────────────
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

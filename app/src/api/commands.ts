@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
-  ChildrenPage, ConnectionProfile, LdapEntry, LdapMod,
-  LdifImportResult, NewEntry, SchemaInfo, SearchPage, SearchRunOptions, ServerInfo, SiblingAnalysis,
+  BatchOp, BatchOpResult, ChildrenPage, ConnectionProfile, LdapEntry, LdapMod,
+  LdifImportResult, NewEntry, SchemaInfo, SearchPage, SearchRunOptions, ServerInfo, SiblingAnalysis, SubtreeRead,
 } from "../types";
 
 export const connect    = (profile: ConnectionProfile) => invoke<ServerInfo>("connect", { profile });
@@ -134,6 +134,12 @@ export const fetchRemoteSchema = (profile: ConnectionProfile) =>
   invoke<SchemaInfo>("fetch_remote_schema", { profile });
 export const readSubtree = (base: string, limit?: number) =>
   invoke<LdapEntry[]>("read_subtree", { base, limit });
+/** Read a subtree's user attributes; `profile` null = active connection. */
+export const readSubtreeEntries = (profile: ConnectionProfile | null, base: string, limit?: number) =>
+  invoke<SubtreeRead>("read_subtree_entries", { profile, base, limit });
+/** Apply writes in order (continues past failures); `profile` null = active connection. */
+export const applyBatch = (profile: ConnectionProfile | null, ops: BatchOp[]) =>
+  invoke<BatchOpResult[]>("apply_batch", { profile, ops });
 export const fetchRemoteEntry = (profile: ConnectionProfile, dn: string) =>
   invoke<LdapEntry | null>("fetch_remote_entry", { profile, dn });
 

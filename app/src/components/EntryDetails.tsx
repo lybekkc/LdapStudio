@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { Table, Tag, Typography, Spin, Empty, Switch, Tooltip, Space, Button, Input, AutoComplete, App as AntApp, Select, Segmented } from "antd";
-import { CopyOutlined, CaretDownOutlined, CaretRightOutlined, EditOutlined, SaveOutlined, CloseOutlined, DeleteOutlined, PlusOutlined, BulbOutlined, BookOutlined, LockOutlined, SwapOutlined, ScissorOutlined, ReloadOutlined, DiffOutlined, SafetyOutlined, TeamOutlined, KeyOutlined } from "@ant-design/icons";
+import { CopyOutlined, CaretDownOutlined, CaretRightOutlined, EditOutlined, SaveOutlined, CloseOutlined, DeleteOutlined, PlusOutlined, BulbOutlined, BookOutlined, LockOutlined, SwapOutlined, ScissorOutlined, ReloadOutlined, DiffOutlined, SafetyOutlined, TeamOutlined, KeyOutlined, BranchesOutlined } from "@ant-design/icons";
 import { useAppStore } from "../store/appStore";
 import * as api from "../api/commands";
 import { collectOcAttrs } from "../utils/schema";
@@ -8,6 +8,7 @@ import { isPasswordAttr, isAlreadyHashed, extractScheme, processPasswordMods, HA
 import RenameEntryModal from "./RenameEntryModal";
 import CompareEntryModal from "./entry/CompareEntryModal";
 import SecurityPanel from "./entry/SecurityPanel";
+import { dispatchAppCommand } from "./CommandPalette";
 import PasswordModal, { canHavePassword } from "./entry/PasswordModal";
 import GroupPanel from "./entry/GroupPanel";
 import { groupKind } from "../utils/groups";
@@ -344,6 +345,9 @@ const EntryDetails: React.FC = () => {
                 )}
                 <Tooltip title="Compare with another server">
                   <Button size="small" icon={<DiffOutlined />} onClick={() => setCompareOpen(true)} />
+                </Tooltip>
+                <Tooltip title="Sync this subtree with another server">
+                  <Button size="small" icon={<BranchesOutlined />} onClick={() => dispatchAppCommand("subtree-sync", selectedEntry.dn)} />
                 </Tooltip>
                 <Tooltip title={clipboardEntry?.sourceDn === selectedEntry.dn ? "Copied! (⌘V to paste)" : "Copy entry to clipboard (⌘C)"}>
                   <Button

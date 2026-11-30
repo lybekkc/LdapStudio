@@ -150,6 +150,27 @@ async fn crud_search_and_schema() {
     let root = c.get_entry("").await.expect("rootDSE");
     assert!(root.attributes.iter().any(|a| a.name == "namingContexts"));
 
+    let read = c.read_subtree_user(&ou, 1000).await.expect("read subtree (user attrs)");
+    assert!(!read.truncated);
+    assert!(read.entries[0].dn.eq_ignore_ascii_case(&ou), "parents first");
+    assert!(read.entries.iter().all(|e| e.attributes.iter().all(|a| a.name != "entryUUID")));
+    let limited = c.read_subtree_user(&ou, 1).await.expect("limited read");
+    assert!(limited.truncated && limited.entries.len() == 1);
+    c.ping().await.expect("connection usable after abandoned search");
+
+    let extra = format!("cn=batch,{ou}");
+    let res = c.apply_batch(vec![
+        BatchOp::Add { entry: NewEntry { dn: extra.clone(), attributes: vec![
+            m(ModOp::Add, "objectClass", &["top", "organizationalRole"]),
+            m(ModOp::Add, "cn", &["batch"]),
+        ] } },
+        BatchOp::Modify { dn: format!("cn=missing,{ou}"), mods: vec![m(ModOp::Replace, "description", &["x"])] },
+        BatchOp::Modify { dn: extra.clone(), mods: vec![m(ModOp::Replace, "description", &["batched"])] },
+        BatchOp::Delete { dn: extra.clone() },
+    ]).await;
+    assert_eq!(res.iter().map(|r| r.ok).collect::<Vec<_>>(), vec![true, false, true, true]);
+    assert!(res[1].error.is_some());
+
     c.delete_entry(&renamed).await.expect("delete user");
     c.delete_entry(&ou).await.expect("delete ou");
     c.disconnect().await.ok();

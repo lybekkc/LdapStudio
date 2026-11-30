@@ -3,11 +3,13 @@ use regex::Regex;
 use std::time::Duration;
 
 use ldap3::{
+    adapters::{Adapter, EntriesOnly, PagedResults as PagedAdapter},
     controls::{ControlType, PagedResults, RawControl},
     DerefAliases, Ldap, LdapConnAsync, LdapConnSettings, Mod, Scope, SearchEntry, SearchOptions,
 };
 
 use crate::schema::{parse_attribute_type, parse_ldap_syntax, parse_matching_rule, parse_object_class};
+use crate::ldif::is_operational_attr;
 use crate::types::*;
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -375,6 +377,65 @@ impl LdapClient {
                 .collect();
             LdapEntry { dn: e.dn, attributes }
         }).collect())
+    }
+
+    /// Read a subtree's user attributes using the paged-results control, stopping
+    /// after `limit` entries. Entries are returned parents-first.
+    pub async fn read_subtree_user(&mut self, base: &str, limit: usize) -> Result<SubtreeRead, LdapError> {
+        let adapters: Vec<Box<dyn Adapter<_, _>>> = vec![
+            Box::new(EntriesOnly::new()),
+            Box::new(PagedAdapter::new(500)),
+        ];
+        let mut stream = self.ldap
+            .streaming_search_with(adapters, base, Scope::Subtree, "(objectClass=*)", vec!["*"])
+            .await?;
+        let mut entries = Vec::new();
+        let mut truncated = false;
+        while let Some(raw) = stream.next().await? {
+            if entries.len() >= limit {
+                truncated = true;
+                break;
+            }
+            let e = SearchEntry::construct(raw);
+            let mut attributes: Vec<LdapAttribute> = e.attrs.into_iter()
+                .map(|(name, values)| LdapAttribute { is_operational: is_operational_attr(&name), name, values })
+                .collect();
+            attributes.sort_by(|a, b| a.name.cmp(&b.name));
+            let mut binary_attributes: Vec<String> = e.bin_attrs.into_keys().collect();
+            binary_attributes.sort();
+            entries.push(SubtreeEntry { dn: e.dn, attributes, binary_attributes });
+        }
+        let abandon = truncated.then(|| {
+            let mut h = stream.ldap_handle().clone();
+            let id = h.last_id();
+            (h, id)
+        });
+        let res = stream.finish().await;
+        if let Some((mut h, id)) = abandon {
+            let _ = h.abandon(id).await;
+        }
+        if !truncated && !matches!(res.rc, 0 | 32) {
+            return Err(LdapError::Operation(format!("LDAP error {}: {}", res.rc, res.text)));
+        }
+        entries.sort_by_key(|e| e.dn.matches(',').count());
+        Ok(SubtreeRead { entries, truncated })
+    }
+
+    /// Apply a batch of writes in order, continuing after individual failures.
+    pub async fn apply_batch(&mut self, ops: Vec<BatchOp>) -> Vec<BatchOpResult> {
+        let mut out = Vec::with_capacity(ops.len());
+        for op in ops {
+            let r = match op {
+                BatchOp::Add { entry } => self.add_entry(&entry).await,
+                BatchOp::Modify { dn, mods } => self.modify_entry(&dn, mods).await,
+                BatchOp::Delete { dn } => self.delete_entry(&dn).await,
+            };
+            out.push(match r {
+                Ok(()) => BatchOpResult { ok: true, error: None },
+                Err(e) => BatchOpResult { ok: false, error: Some(e.to_string()) },
+            });
+        }
+        out
     }
 
     // ─── Write operations ─────────────────────────────────────────────────────
