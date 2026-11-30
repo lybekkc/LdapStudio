@@ -1,12 +1,13 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
-import { Table, Tag, Typography, Spin, Empty, Switch, Tooltip, Space, Button, Input, AutoComplete, App as AntApp, Select } from "antd";
-import { CopyOutlined, CaretDownOutlined, CaretRightOutlined, EditOutlined, SaveOutlined, CloseOutlined, DeleteOutlined, PlusOutlined, BulbOutlined, BookOutlined, LockOutlined, SwapOutlined, ScissorOutlined, ReloadOutlined, DiffOutlined } from "@ant-design/icons";
+import { Table, Tag, Typography, Spin, Empty, Switch, Tooltip, Space, Button, Input, AutoComplete, App as AntApp, Select, Segmented } from "antd";
+import { CopyOutlined, CaretDownOutlined, CaretRightOutlined, EditOutlined, SaveOutlined, CloseOutlined, DeleteOutlined, PlusOutlined, BulbOutlined, BookOutlined, LockOutlined, SwapOutlined, ScissorOutlined, ReloadOutlined, DiffOutlined, SafetyOutlined } from "@ant-design/icons";
 import { useAppStore } from "../store/appStore";
 import * as api from "../api/commands";
 import { collectOcAttrs } from "../utils/schema";
 import { isPasswordAttr, isAlreadyHashed, extractScheme, processPasswordMods, HASH_SCHEME_OPTIONS, type HashScheme } from "../utils/ldapPassword";
 import RenameEntryModal from "./RenameEntryModal";
 import CompareEntryModal from "./entry/CompareEntryModal";
+import SecurityPanel from "./entry/SecurityPanel";
 import type { LdapAttribute, SiblingAnalysis } from "../types";
 import { renderValueWithDate, ocColor, EditMap, buildEditMap, computeMods, computeOcMods } from "./entry/entryHelpers";
 
@@ -28,6 +29,7 @@ const EntryDetails: React.FC = () => {
   const [showNewAttr, setShowNewAttr]         = useState(false);
   const [renameOpen, setRenameOpen]           = useState(false);
   const [compareOpen, setCompareOpen]         = useState(false);
+  const [detailView, setDetailView]           = useState<"attributes" | "security">("attributes");
 
   // Sibling analysis for edit-mode hints
   const [siblingAnalysis, setSiblingAnalysis] = useState<SiblingAnalysis | null>(null);
@@ -484,13 +486,38 @@ const EntryDetails: React.FC = () => {
       {/* ── Operational toggle (view mode only) ────────────────────────────── */}
       {!isEditing && (
         <div style={{ padding: "4px 16px", background: "#fafafa", borderBottom: "1px solid #f0f0f0", flexShrink: 0, display: "flex", alignItems: "center", gap: 6 }}>
-          <Switch size="small" checked={showOperational} onChange={setShowOperational} />
-          <Text type="secondary" style={{ fontSize: 11 }}>Show operational attributes</Text>
+          <Segmented
+            size="small"
+            value={detailView}
+            onChange={(v) => setDetailView(v as "attributes" | "security")}
+            options={[
+              { value: "attributes", label: "Attributes" },
+              { value: "security", label: <span><SafetyOutlined /> Security & status</span> },
+            ]}
+          />
+          {detailView === "attributes" && (
+            <>
+              <Switch size="small" checked={showOperational} onChange={setShowOperational} style={{ marginLeft: 8 }} />
+              <Text type="secondary" style={{ fontSize: 11 }}>Show operational attributes</Text>
+            </>
+          )}
+        </div>
+      )}
+
+      {!isEditing && detailView === "security" && (
+        <div style={{ flex: 1, overflow: "auto" }}>
+          <SecurityPanel
+            entry={selectedEntry}
+            readOnly={isReadOnly}
+            dateFormat={dateFormat}
+            onNavigate={(dn) => selectEntry(dn)}
+            onModify={(mods) => modifyEntry(selectedEntry.dn, mods)}
+          />
         </div>
       )}
 
       {/* ── VIEW MODE: Attribute table ──────────────────────────────────────── */}
-      {!isEditing && (
+      {!isEditing && detailView === "attributes" && (
         <div style={{ flex: 1, overflow: "auto" }}>
           <Table<LdapAttribute>
             dataSource={visibleAttrs}
