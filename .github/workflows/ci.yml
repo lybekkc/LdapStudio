@@ -1,0 +1,95 @@
+name: CI
+
+# Fast checks on every push/PR: lint, unit tests and an LDAP integration test.
+# The full installer build lives in build.yml.
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Frontend · typecheck + vitest
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - working-directory: app
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npm test
+
+  rust:
+    name: Rust · clippy + tests · ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev \
+            libayatana-appindicator3-dev librsvg2-dev libssl-dev libkrb5-dev libclang-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+
+      # tauri::generate_context! requires the frontendDist directory to exist
+      - name: Stub frontend dist
+        shell: bash
+        run: mkdir -p app/dist
+
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+
+  integration:
+    name: Integration · OpenLDAP
+    runs-on: ubuntu-22.04
+    services:
+      openldap:
+        image: osixia/openldap:1.5.0
+        env:
+          LDAP_ORGANISATION: Example
+          LDAP_DOMAIN: example.org
+          LDAP_ADMIN_PASSWORD: admin
+        ports:
+          - 3890:389
+    env:
+      LDAP_TEST_HOST: localhost
+      LDAP_TEST_PORT: 3890
+      LDAP_TEST_BIND_DN: cn=admin,dc=example,dc=org
+      LDAP_TEST_PASSWORD: admin
+      LDAP_TEST_BASE_DN: dc=example,dc=org
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libkrb5-dev libclang-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Wait for slapd
+        run: |
+          for i in $(seq 1 30); do
+            (echo > /dev/tcp/localhost/3890) 2>/dev/null && sleep 2 && exit 0
+            sleep 1
+          done
+          exit 1
+      - run: cargo test -p ldap-core --test integration -- --nocapture

@@ -455,7 +455,7 @@ impl LdapClient {
                     *oc_counts.entry(oc.clone()).or_insert(0) += 1;
                 }
             }
-            for (attr, _) in &entry.attrs {
+            for attr in entry.attrs.keys() {
                 if attr != "objectClass" {
                     *attr_counts.entry(attr.clone()).or_insert(0) += 1;
                 }

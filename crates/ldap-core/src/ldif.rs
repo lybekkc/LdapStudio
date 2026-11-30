@@ -22,7 +22,7 @@ static B64_TABLE: &[u8; 64] =
     b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 pub fn b64_encode(bytes: &[u8]) -> String {
-    let mut out = Vec::with_capacity((bytes.len() + 2) / 3 * 4);
+    let mut out = Vec::with_capacity(bytes.len().div_ceil(3) * 4);
     let mut i = 0;
     while i < bytes.len() {
         let b0 = bytes[i] as u32;
@@ -47,7 +47,7 @@ pub fn b64_decode(s: &str) -> Option<Vec<u8>> {
         t
     };
     let clean: Vec<u8> = s.bytes().filter(|&b| !matches!(b, b'\n' | b'\r' | b' ')).collect();
-    if clean.len() % 4 != 0 { return None; }
+    if !clean.len().is_multiple_of(4) { return None; }
     let mut out = Vec::with_capacity(clean.len() / 4 * 3);
     let mut i = 0;
     while i < clean.len() {
@@ -362,7 +362,7 @@ mod tests {
                 attr("sn", &["Doe"]),
             ],
         };
-        let ops = parse_ldif(&format_ldif(&[e.clone()], false));
+        let ops = parse_ldif(&format_ldif(std::slice::from_ref(&e), false));
         assert_eq!(ops.len(), 1);
         match &ops[0] {
             LdifOp::Add { dn, attrs } => {

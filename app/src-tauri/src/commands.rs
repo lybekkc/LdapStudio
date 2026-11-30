@@ -128,7 +128,7 @@ pub async fn list_children_more(dn: String, state: State<'_, AppState>) -> Resul
 
 #[tauri::command]
 pub async fn set_page_size(size: i32, state: State<'_, AppState>) -> Result<(), String> {
-    *state.page_size.lock().await = size.max(10).min(5000);
+    *state.page_size.lock().await = size.clamp(10, 5000);
     Ok(())
 }
 
@@ -279,7 +279,7 @@ pub async fn analyze_siblings(
     sample_size: Option<i32>,
     state: State<'_, AppState>,
 ) -> Result<SiblingAnalysis, String> {
-    let size = sample_size.unwrap_or(25).max(5).min(200);
+    let size = sample_size.unwrap_or(25).clamp(5, 200);
     let mut g = state.client.lock().await;
     g.as_mut().ok_or("Not connected")?
         .analyze_siblings(&parent_dn, size).await.map_err(err_str)
