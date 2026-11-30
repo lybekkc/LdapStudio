@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { Suspense, lazy, useState, useEffect } from "react";
 import { Button, Space, Tag, Tooltip, Typography, Popover, Drawer, Form, InputNumber, Switch, Divider, Badge, Select, App as AntApp } from "antd";
 import {
   ApiOutlined, DisconnectOutlined, DatabaseOutlined,
@@ -11,13 +11,15 @@ import {
 import { useAppStore } from "../store/appStore";
 import { openNewWindow } from "../api/commands";
 import { MAX_RECONNECT_ATTEMPTS } from "../store/appStore";
-import { LdifExportDialog, LdifImportDialog } from "./LdifDialog";
-import CsvExportDialog from "./CsvExportDialog";
 import UndoHistoryDrawer from "./UndoHistoryDrawer";
 import ShortcutsModal from "./ShortcutsModal";
-import HelpModal from "./HelpModal";
 import type { AppTab } from "../types";
 import { LdapIcon } from "./LdapIcon";
+
+const LdifExportDialog = lazy(() => import("./LdifDialog").then(m => ({ default: m.LdifExportDialog })));
+const LdifImportDialog = lazy(() => import("./LdifDialog").then(m => ({ default: m.LdifImportDialog })));
+const CsvExportDialog = lazy(() => import("./CsvExportDialog"));
+const HelpModal = lazy(() => import("./HelpModal"));
 
 const { Text } = Typography;
 
@@ -490,12 +492,14 @@ const Toolbar: React.FC = () => {
     )}
 
     {/* LDIF dialogs */}
-    <LdifExportDialog open={exportOpen} onClose={() => setExportOpen(false)} />
-    <LdifImportDialog open={importOpen} onClose={() => setImportOpen(false)} onImported={refreshDitTree} />
-    <CsvExportDialog  open={csvExportOpen} onClose={() => setCsvExportOpen(false)} />
+    <Suspense fallback={null}>
+      {exportOpen && <LdifExportDialog open onClose={() => setExportOpen(false)} />}
+      {importOpen && <LdifImportDialog open onClose={() => setImportOpen(false)} onImported={refreshDitTree} />}
+      {csvExportOpen && <CsvExportDialog open onClose={() => setCsvExportOpen(false)} />}
+      {helpOpen && <HelpModal open onClose={() => setHelpOpen(false)} />}
+    </Suspense>
     <UndoHistoryDrawer open={historyDrawerOpen} onClose={() => setHistoryDrawerOpen(false)} />
     <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
-    <HelpModal      open={helpOpen}      onClose={() => setHelpOpen(false)} />
     </>
   );
 };
