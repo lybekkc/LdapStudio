@@ -1,6 +1,7 @@
 import { Store } from "@tauri-apps/plugin-store";
 import type { ConnectionProfile, SavedSearch, UndoRecord } from "../types";
 import * as api from "../api/commands";
+import type { EntryTemplate } from "../utils/entryTemplates";
 
 let _store: Store | null = null;
 const STORE_FILE   = "profiles.json";
@@ -139,4 +140,20 @@ export function settingsOf(s: PersistedSettings): PersistedSettings {
     browserSplitSize: s.browserSplitSize, searchSplitSize: s.searchSplitSize,
     lastExportDir: s.lastExportDir, lastImportDir: s.lastImportDir, dateFormat: s.dateFormat,
   };
+}
+
+// ─── User-defined entry templates (shared across profiles) ───────────────────
+
+const TEMPLATES_KEY = "entryTemplates";
+
+export async function loadEntryTemplates(): Promise<EntryTemplate[]> {
+  const store = await getStore();
+  return (await store.get<EntryTemplate[]>(TEMPLATES_KEY)) ?? [];
+}
+
+export async function saveEntryTemplates(templates: EntryTemplate[]): Promise<void> {
+  const store = await getStore();
+  // derive functions aren't serialisable; user templates never have them
+  await store.set(TEMPLATES_KEY, templates.map(({ derive: _d, ...t }) => t));
+  await store.save();
 }

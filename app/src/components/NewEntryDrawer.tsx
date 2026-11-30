@@ -1,12 +1,12 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   Drawer, Form, Input, AutoComplete, Button, Tag,
-  Typography, Space, Divider, App as AntApp, Spin, Tooltip, Select,
+  Typography, Space, Divider, App as AntApp, Spin, Tooltip, Select, Popover, Popconfirm,
 } from "antd";
 import {
   PlusOutlined, DeleteOutlined, ThunderboltOutlined,
   ReloadOutlined, BookOutlined, CaretDownOutlined, CaretRightOutlined,
-  LockOutlined, CopyOutlined,
+  LockOutlined, CopyOutlined, SaveOutlined, AppstoreAddOutlined,
 } from "@ant-design/icons";
 import { v4 as uuidv4 } from "uuid";
 import { useAppStore } from "../store/appStore";
@@ -16,6 +16,11 @@ import {
   isPasswordAttr, isAlreadyHashed,
   hashLdapPassword, HASH_SCHEME_OPTIONS, type HashScheme,
 } from "../utils/ldapPassword";
+import {
+  BUILTIN_TEMPLATES, availableTemplates, applyDerived, validateAttrValue, templateFromForm,
+  type EntryTemplate,
+} from "../utils/entryTemplates";
+import { loadEntryTemplates, saveEntryTemplates } from "../store/persistence";
 import type { LdapMod, SiblingAnalysis, RdnPattern, ClipboardEntry } from "../types";
 
 const { Text } = Typography;
@@ -49,10 +54,32 @@ const NewEntryDrawer: React.FC<Props> = ({ open, parentDn: initialParent, onClos
   // Password hashing
   const [hashScheme, setHashScheme] = useState<HashScheme>("SSHA512");
 
+  // Templates
+  const [userTemplates, setUserTemplates] = useState<EntryTemplate[]>([]);
+  const [templateId,    setTemplateId]    = useState<string | null>(null);
+  const [tplName,       setTplName]       = useState("");
+  const [savePopOpen,   setSavePopOpen]   = useState(false);
+  // Attributes the user typed into — derived values never overwrite these
+  const editedRef = useRef<Set<string>>(new Set());
+  const templateIdRef = useRef<string | null>(null);
+  templateIdRef.current = templateId;
+
+  const allTemplates = useMemo(
+    () => [...availableTemplates(BUILTIN_TEMPLATES, schema), ...userTemplates],
+    [schema, userTemplates],
+  );
+  const activeTemplate = allTemplates.find(t => t.id === templateId) ?? null;
+
+  useEffect(() => {
+    if (open) loadEntryTemplates().then(setUserTemplates).catch(() => {});
+  }, [open]);
+
   // Reset + auto-analyze when opened
   useEffect(() => {
     if (open) {
       setParentDn(initialParent);
+      setTemplateId(null);
+      editedRef.current = new Set();
       if (prefill) {
         // Pre-fill from clipboard
         setRdnAttr(prefill.rdnAttr);
@@ -84,8 +111,8 @@ const NewEntryDrawer: React.FC<Props> = ({ open, parentDn: initialParent, onClos
     try {
       const result = await api.analyzeSiblings(dn, 25);
       setAnalysis(result);
-      // Auto-apply the top RDN pattern
-      if (result.rdnPatterns.length > 0) {
+      // Auto-apply the top RDN pattern (unless a template already chose one)
+      if (result.rdnPatterns.length > 0 && !templateIdRef.current) {
         const top = result.rdnPatterns[0];
         setRdnAttr(top.attr);
         // If UUID, pre-generate a value
@@ -120,6 +147,57 @@ const NewEntryDrawer: React.FC<Props> = ({ open, parentDn: initialParent, onClos
       return m;
     });
     message.success(`Added ${topOcs.length} objectClasses and ${topAttrs.length} attributes`);
+  };
+
+  const applyTemplate = (id: string | null) => {
+    setTemplateId(id);
+    editedRef.current = new Set();
+    const t = allTemplates.find(x => x.id === id);
+    if (!t) return;
+    setRdnAttr(t.rdnAttr);
+    setRdnValue("");
+    setSelectedOcs([...t.objectClasses]);
+    setAttrValues(new Map(Object.entries(t.attrs)));
+  };
+
+  // Recompute derived attributes (e.g. cn = givenName + sn) as the user types
+  useEffect(() => {
+    if (!activeTemplate?.derive) return;
+    const values: Record<string, string> = Object.fromEntries(attrValues);
+    values[rdnAttr] = rdnValue;
+    const changes = applyDerived(activeTemplate, values, editedRef.current);
+    const attrChanges = Object.entries(changes).filter(([k]) => k !== rdnAttr && attrValues.has(k));
+    if (rdnAttr in changes) setRdnValue(changes[rdnAttr]);
+    if (attrChanges.length) {
+      setAttrValues(prev => {
+        const m = new Map(prev);
+        for (const [k, v] of attrChanges) m.set(k, v);
+        return m;
+      });
+    }
+  }, [activeTemplate, attrValues, rdnAttr, rdnValue]);
+
+  const saveAsTemplate = async () => {
+    if (!tplName.trim()) return;
+    const t = templateFromForm(tplName, rdnAttr, selectedOcs, attrValues, isPasswordAttr);
+    const next = [...userTemplates, t];
+    try {
+      await saveEntryTemplates(next);
+      setUserTemplates(next);
+      setTemplateId(t.id);
+      setSavePopOpen(false);
+      setTplName("");
+      message.success(`Template "${t.label}" saved`);
+    } catch (e) {
+      message.error(`Could not save template: ${e}`);
+    }
+  };
+
+  const deleteTemplate = async (id: string) => {
+    const next = userTemplates.filter(t => t.id !== id);
+    await saveEntryTemplates(next);
+    setUserTemplates(next);
+    if (templateId === id) setTemplateId(null);
   };
 
   const previewDn = rdnValue.trim()
@@ -171,8 +249,10 @@ const NewEntryDrawer: React.FC<Props> = ({ open, parentDn: initialParent, onClos
     setOcInput("");
   };
 
-  const setAttr = (name: string, val: string) =>
+  const setAttr = (name: string, val: string) => {
+    editedRef.current.add(name);
     setAttrValues(prev => { const m = new Map(prev); m.set(name, val); return m; });
+  };
 
   const removeOptionalAttr = (name: string) =>
     setAttrValues(prev => { const m = new Map(prev); m.delete(name); return m; });
@@ -195,6 +275,10 @@ const NewEntryDrawer: React.FC<Props> = ({ open, parentDn: initialParent, onClos
         message.error(`Required attribute "${attr}" is missing a value`);
         return;
       }
+    }
+    for (const [attr, val] of [[rdnAttr, rdnValue] as const, ...attrValues]) {
+      const err = validateAttrValue(attr, val);
+      if (err) { message.error(err); return; }
     }
 
     const dn = `${rdnAttr}=${rdnValue.trim()},${parentDn}`;
@@ -286,6 +370,58 @@ const NewEntryDrawer: React.FC<Props> = ({ open, parentDn: initialParent, onClos
               </Text>
             </div>
           </div>
+        )}
+
+        {/* ── Template ──────────────────────────────────────────────────── */}
+        {!prefill && (
+          <Form.Item label="Template">
+            <Space.Compact style={{ width: "100%" }}>
+              <Select
+                allowClear
+                placeholder="Start from a template (optional)"
+                value={templateId ?? undefined}
+                onChange={v => applyTemplate(v ?? null)}
+                style={{ flex: 1 }}
+                options={[
+                  { label: "Built-in", options: allTemplates.filter(t => t.builtin)
+                      .map(t => ({ value: t.id, label: t.label, title: t.description })) },
+                  ...(userTemplates.length ? [{ label: "Saved", options: userTemplates
+                      .map(t => ({ value: t.id, label: t.label })) }] : []),
+                ]}
+              />
+              {activeTemplate && !activeTemplate.builtin && (
+                <Popconfirm title="Delete this template?" onConfirm={() => deleteTemplate(activeTemplate.id)}>
+                  <Tooltip title="Delete saved template"><Button danger icon={<DeleteOutlined />} /></Tooltip>
+                </Popconfirm>
+              )}
+              <Popover
+                trigger="click"
+                open={savePopOpen}
+                onOpenChange={setSavePopOpen}
+                title="Save current form as template"
+                content={
+                  <Space.Compact>
+                    <Input
+                      autoFocus size="small" placeholder="Template name"
+                      value={tplName} onChange={e => setTplName(e.target.value)}
+                      onPressEnter={saveAsTemplate}
+                    />
+                    <Button size="small" type="primary" disabled={!tplName.trim() || selectedOcs.length === 0}
+                      onClick={saveAsTemplate}>Save</Button>
+                  </Space.Compact>
+                }
+              >
+                <Tooltip title="Save as template (passwords are not stored)">
+                  <Button icon={<SaveOutlined />} disabled={selectedOcs.length === 0} />
+                </Tooltip>
+              </Popover>
+            </Space.Compact>
+            {activeTemplate?.derive && (
+              <Text type="secondary" style={{ fontSize: 11 }}>
+                <AppstoreAddOutlined /> Some values are filled in automatically until you edit them.
+              </Text>
+            )}
+          </Form.Item>
         )}
 
         {/* ── Parent DN ─────────────────────────────────────────────────── */}
@@ -466,7 +602,7 @@ const NewEntryDrawer: React.FC<Props> = ({ open, parentDn: initialParent, onClos
             <Input
               placeholder={activeRdnPattern?.valueType === "UUID" ? "UUID" : "value"}
               value={rdnValue}
-              onChange={e => setRdnValue(e.target.value)}
+              onChange={e => { editedRef.current.add(rdnAttr); setRdnValue(e.target.value); }}
               style={{ flex: 1, fontFamily: "monospace", fontSize: 12 }}
             />
             {activeRdnPattern?.valueType === "UUID" && (
@@ -568,7 +704,8 @@ const NewEntryDrawer: React.FC<Props> = ({ open, parentDn: initialParent, onClos
                       onChange={e => setAttr(attrName, e.target.value)}
                       style={{ flex: 1, fontFamily: "monospace", fontSize: 12 }}
                       placeholder={isMust ? "Required" : "Optional"}
-                      status={isMust && !val.trim() ? "error" : undefined}
+                      status={(isMust && !val.trim()) || validateAttrValue(attrName, val) ? "error" : undefined}
+                      title={validateAttrValue(attrName, val) ?? undefined}
                     />
                   )}
                   {!isMust && (
