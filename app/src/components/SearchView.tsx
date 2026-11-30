@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AutoComplete, Input, Select, Button, Typography, Empty, Spin, Tooltip, Popover, Splitter, Switch, InputNumber, Alert, Badge } from "antd";
-import { SearchOutlined, ApartmentOutlined, FilterOutlined, QuestionCircleOutlined, StarOutlined, StarFilled, DeleteOutlined, StopOutlined, SettingOutlined, TagsOutlined, EditOutlined, SlidersOutlined } from "@ant-design/icons";
+import { SearchOutlined, ApartmentOutlined, FilterOutlined, QuestionCircleOutlined, StarOutlined, StarFilled, DeleteOutlined, StopOutlined, SettingOutlined, TagsOutlined, EditOutlined, SlidersOutlined, CheckSquareOutlined, BuildOutlined } from "@ant-design/icons";
 import { useAppStore } from "../store/appStore";
 import type { SavedSearch } from "../types";
 import { buildFilterOptions, FilterBuilder, useEscapeGuard } from "./FilterInput";
@@ -10,6 +10,7 @@ import { MiniDitTree } from "./search/MiniDitTree";
 import { ResultItem } from "./search/ResultItem";
 import { FilterHelp } from "./search/FilterHelp";
 import { SaveSearchModal } from "./search/SaveSearchModal";
+import BulkModifyModal from "./search/BulkModifyModal";
 import { type AdvancedState, DEFAULT_ADVANCED, isDefaultAdvanced, advancedToRunOptions, AdvancedOptionsModal, savedSearchToRunOptions } from "./search/advancedOptions";
 
 const { Text } = Typography;
@@ -24,8 +25,9 @@ const SearchView: React.FC = () => {
     savedSearches, saveSearch, removeSavedSearch, setPageSize,
     showOcSearch, setShowOcSearch,
     searchSplitSize, setSearchSplitSize,
-    activeProfile,
+    activeProfile, writeUnlocked,
   } = useAppStore();
+  const isReadOnly = (activeProfile?.readOnly === true) && !writeUnlocked;
 
   const [base, setBase]               = useState(selectedDn ?? serverInfo?.activeBaseDn ?? "");
   const [filter, setFilter]           = useState("(objectClass=*)");
@@ -43,6 +45,35 @@ const SearchView: React.FC = () => {
   const [advancedOpen,    setAdvancedOpen]    = useState(false);
   const [advancedOpts,    setAdvancedOpts]    = useState<AdvancedState>(DEFAULT_ADVANCED);
   const selectingFromResults          = useRef(false);
+  const [selectMode, setSelectMode]   = useState(false);
+  const [checked, setChecked]         = useState<Set<string>>(new Set());
+  const lastCheckedIdx                = useRef<number | null>(null);
+  const [bulkOpen, setBulkOpen]       = useState(false);
+
+  // Drop selections that are no longer in the result list (new search)
+  useEffect(() => {
+    setChecked((prev) => {
+      if (prev.size === 0) return prev;
+      const present = new Set(searchResults.map((e) => e.dn));
+      const next = new Set([...prev].filter((dn) => present.has(dn)));
+      return next.size === prev.size ? prev : next;
+    });
+    lastCheckedIdx.current = null;
+  }, [searchResults]);
+
+  const toggleChecked = (idx: number, value: boolean, shift: boolean) => {
+    setChecked((prev) => {
+      const next = new Set(prev);
+      const from = shift && lastCheckedIdx.current !== null ? Math.min(lastCheckedIdx.current, idx) : idx;
+      const to   = shift && lastCheckedIdx.current !== null ? Math.max(lastCheckedIdx.current, idx) : idx;
+      for (let i = from; i <= to; i++) {
+        const dn = searchResults[i]?.dn;
+        if (dn) { if (value) next.add(dn); else next.delete(dn); }
+      }
+      return next;
+    });
+    lastCheckedIdx.current = idx;
+  };
 
   // Only update base DN from tree navigation — NOT when clicking a search result
   useEffect(() => {
@@ -380,6 +411,14 @@ const SearchView: React.FC = () => {
                       Last neste side ({pageSize}) →
                     </Button>
                   )}
+                  <Tooltip title={selectMode ? "Exit selection mode" : "Select entries for bulk modify"}>
+                    <Button
+                      size="small"
+                      type={selectMode ? "primary" : "text"}
+                      icon={<CheckSquareOutlined />}
+                      onClick={() => { setSelectMode(!selectMode); setChecked(new Set()); }}
+                    />
+                  </Tooltip>
                   <Tooltip title={showOcSearch ? "Hide object classes" : "Show object classes"}>
                     <span style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 11, color: "#888" }}>
                       <TagsOutlined style={{ fontSize: 11 }} />
@@ -388,13 +427,36 @@ const SearchView: React.FC = () => {
                   </Tooltip>
                 </span>
               </div>
-              {searchResults.map((entry) => (
+              {selectMode && (
+                <div style={{ padding: "4px 12px", borderBottom: "1px solid #f0f0f0", display: "flex", alignItems: "center", gap: 6 }}>
+                  <Text style={{ fontSize: 11 }}>{checked.size} selected</Text>
+                  <Button size="small" type="link" style={{ fontSize: 11, padding: 0 }}
+                    onClick={() => setChecked(new Set(searchResults.map((e) => e.dn)))}>
+                    All
+                  </Button>
+                  <Button size="small" type="link" style={{ fontSize: 11, padding: 0 }} disabled={checked.size === 0}
+                    onClick={() => setChecked(new Set())}>
+                    None
+                  </Button>
+                  <div style={{ flex: 1 }} />
+                  <Tooltip title={isReadOnly ? "Profile is read-only — unlock writes first" : "Modify all selected entries"}>
+                    <Button size="small" type="primary" icon={<BuildOutlined />}
+                      disabled={checked.size === 0 || isReadOnly}
+                      onClick={() => setBulkOpen(true)}>
+                      Bulk modify…
+                    </Button>
+                  </Tooltip>
+                </div>
+              )}
+              {searchResults.map((entry, idx) => (
                 <ResultItem
                   key={entry.dn}
                   entry={entry}
                   selected={activeDn === entry.dn}
                   showOc={showOcSearch}
                   onClick={() => handleSelect(entry.dn)}
+                  checked={selectMode ? checked.has(entry.dn) : undefined}
+                  onCheck={(v, shift) => toggleChecked(idx, v, shift)}
                 />
               ))}
             </>
@@ -425,6 +487,13 @@ const SearchView: React.FC = () => {
         onSave={handleSave}
         onCancel={() => { setSaveModalOpen(false); setEditingSearch(null); }}
       />
+
+      {bulkOpen && (
+        <BulkModifyModal
+          dns={searchResults.map((e) => e.dn).filter((dn) => checked.has(dn))}
+          onClose={() => setBulkOpen(false)}
+        />
+      )}
 
       {/* ── Advanced one-off search options modal ─────────────────────────── */}
       <AdvancedOptionsModal

@@ -18,6 +18,15 @@ export interface EntrySlice {
   loadMoreChildren: (dn: string) => Promise<ChildrenPage>;
   selectEntry: (dn: string) => Promise<void>;
   modifyEntry: (dn: string, mods: LdapMod[]) => Promise<void>;
+  /**
+   * Apply pre-planned modifications to many entries, one request per entry. Each successful
+   * entry gets its own undo record. Continues after failures; returns per-DN errors.
+   */
+  bulkModify: (
+    plans: { dn: string; mods: LdapMod[]; inverse: LdapMod[] }[],
+    onProgress?: (done: number, total: number) => void,
+    shouldStop?: () => boolean,
+  ) => Promise<{ ok: string[]; failed: { dn: string; error: string }[] }>;
   deleteEntry: (dn: string) => Promise<void>;
   addEntry: (entry: NewEntry) => Promise<void>;
   renameEntry: (dn: string, newRdn: string, deleteOldRdn: boolean, newSuperior?: string) => Promise<string>;
@@ -107,6 +116,49 @@ export const createEntrySlice: SliceCreator<EntrySlice> = (set, get) => ({
       });
       throw e;
     }
+  },
+
+  bulkModify: async (plans, onProgress, shouldStop) => {
+    const ok: string[] = [];
+    const failed: { dn: string; error: string }[] = [];
+    let done = 0;
+    for (const plan of plans) {
+      if (shouldStop?.()) break;
+      const details = plan.mods.map(m => `${m.op.toLowerCase()}: ${m.attr}`).join("\n");
+      try {
+        await api.modifyEntry(plan.dn, plan.mods);
+        ok.push(plan.dn);
+        get().addModLog({
+          id: crypto.randomUUID(), timestamp: new Date().toISOString(),
+          operation: "modify", dn: plan.dn, details: `[bulk]\n${details}`, success: true,
+        });
+        const inverseMods = plan.inverse.filter(m => !SENSITIVE_ATTRS.has(m.attr.toLowerCase()));
+        if (inverseMods.length > 0) {
+          await get().pushUndo({
+            id: crypto.randomUUID(),
+            timestamp: new Date().toISOString(),
+            dn: plan.dn,
+            description: `Bulk modified ${inverseMods.map(m => m.attr).join(", ")}`,
+            operationType: "modify",
+            inverseMods,
+            hasRedactedAttrs: inverseMods.length < plan.inverse.length,
+          });
+        }
+      } catch (e) {
+        failed.push({ dn: plan.dn, error: String(e) });
+        get().addModLog({
+          id: crypto.randomUUID(), timestamp: new Date().toISOString(),
+          operation: "modify", dn: plan.dn, details: `[bulk]\n${details}`, success: false, error: String(e),
+        });
+        if (isConnectionError(e)) { get().triggerReconnect(); break; }
+      }
+      onProgress?.(++done, plans.length);
+    }
+    const sel = get().selectedDn;
+    if (sel && ok.includes(sel)) {
+      try { set({ selectedEntry: await api.getEntry(sel) }); } catch { /* ignore */ }
+    }
+    return { ok, failed };
   },
 
   deleteEntry: async (dn) => {
