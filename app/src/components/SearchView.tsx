@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AutoComplete, Input, Select, Button, Typography, Empty, Spin, Tooltip, Popover, Splitter, Switch, InputNumber, Alert, Badge } from "antd";
 import { SearchOutlined, ApartmentOutlined, FilterOutlined, QuestionCircleOutlined, StarOutlined, StarFilled, DeleteOutlined, StopOutlined, SettingOutlined, TagsOutlined, EditOutlined, SlidersOutlined } from "@ant-design/icons";
 import { useAppStore } from "../store/appStore";
 import type { SavedSearch } from "../types";
 import { buildFilterOptions, FilterBuilder, useEscapeGuard } from "./FilterInput";
+import { validateFilter } from "../utils/ldapFilter";
 import EntryDetails from "./EntryDetails";
 import { MiniDitTree } from "./search/MiniDitTree";
 import { ResultItem } from "./search/ResultItem";
@@ -28,6 +29,7 @@ const SearchView: React.FC = () => {
 
   const [base, setBase]               = useState(selectedDn ?? serverInfo?.activeBaseDn ?? "");
   const [filter, setFilter]           = useState("(objectClass=*)");
+  const filterError = useMemo(() => (filter.trim() ? validateFilter(filter) : null), [filter]);
   const filterEscapeGuard             = useEscapeGuard();
   const [scope, setScope]             = useState("sub");
   const [pickerOpen, setPickerOpen]   = useState(false);
@@ -166,6 +168,8 @@ const SearchView: React.FC = () => {
               onKeyDown={(e) => { if (e.key === "Enter") handleSearch(); }}
               placeholder="(objectClass=*)"
               filterOption={false}
+              status={filterError ? "error" : undefined}
+              title={filterError ?? undefined}
             />
             <Popover
               open={builderOpen}
@@ -182,7 +186,7 @@ const SearchView: React.FC = () => {
                   onCommit={(f) => { setFilter(f); setBuilderOpen(false); }}
                 />
               }
-              overlayStyle={{ width: 420 }}
+              overlayStyle={{ width: 580 }}
             >
               <Tooltip title="Build filter">
                 <Button size="small" icon={<FilterOutlined />} />

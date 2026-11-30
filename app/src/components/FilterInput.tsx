@@ -1,15 +1,23 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import {
   AutoComplete,
   Button,
+  Checkbox,
   DatePicker,
+  Input,
+  Segmented,
   Select,
   Space,
   Tag,
+  Tooltip,
   Typography,
   Divider,
 } from "antd";
-import { PlusOutlined } from "@ant-design/icons";
+import { PlusOutlined, DeleteOutlined } from "@ant-design/icons";
+import {
+  parseFilter, toFilterString, updateNode, emptyCondition, emptyGroup, FilterParseError,
+  type CompareOp, type Condition, type FilterNode, type Group, type Raw,
+} from "../utils/ldapFilter";
 import dayjs from "dayjs";
 import type { SchemaInfo } from "../types";
 
@@ -171,33 +179,137 @@ export function buildFilterOptions(
   return [];
 }
 
-// ─── Parse a simple single-clause filter into components ─────────────────────
+// ─── Visual filter builder (AND / OR / NOT tree) ─────────────────────────────
 
-interface ParsedClause { attr: string; op: string; val: string; }
+const OP_OPTIONS: { value: CompareOp; label: string }[] = [
+  { value: "equals",     label: "= equals" },
+  { value: "contains",   label: "contains" },
+  { value: "startsWith", label: "starts with" },
+  { value: "endsWith",   label: "ends with" },
+  { value: "wildcard",   label: "wildcard (*)" },
+  { value: "present",    label: "is present" },
+  { value: "gte",        label: ">= gte" },
+  { value: "lte",        label: "<= lte" },
+  { value: "approx",     label: "~= approx" },
+];
 
-function parseSimpleFilter(filter: string): ParsedClause | null {
-  const f = filter.trim();
-  // NOT single-attr: (!(attr=val))
-  const notMatch = f.match(/^\(!\(([^=~<>]+)(=|~=|>=|<=)(.+)\)\)$/);
-  if (notMatch) return { attr: notMatch[1], op: "not", val: notMatch[3] };
-  // Must be a single clause wrapped in parens
-  if (!f.startsWith("(") || !f.endsWith(")")) return null;
-  const inner = f.slice(1, f.length - 1);
-  // Compound filter — can't edit as single clause
-  if (inner.startsWith("&") || inner.startsWith("|") || inner.startsWith("!")) return null;
-  // present: attr=*
-  const presentMatch = inner.match(/^([^=~<>]+)=\*$/);
-  if (presentMatch) return { attr: presentMatch[1], op: "present", val: "" };
-  // substring: attr=*val*
-  const subMatch = inner.match(/^([^=~<>]+)=\*(.+)\*$/);
-  if (subMatch) return { attr: subMatch[1], op: "substring", val: subMatch[2] };
-  // Standard comparisons
-  const cmpMatch = inner.match(/^([^=~<>]+)(>=|<=|~=|=)(.*)$/);
-  if (cmpMatch) return { attr: cmpMatch[1], op: cmpMatch[2], val: cmpMatch[3] };
-  return null;
+interface BuilderCtx {
+  schema: SchemaInfo | null;
+  attrOptions: { value: string; label: string }[];
+  change: (id: string, fn: (n: FilterNode) => FilterNode | null) => void;
 }
 
-// ─── FilterBuilder popover content ───────────────────────────────────────────
+const ConditionRow: React.FC<{ node: Condition; ctx: BuilderCtx }> = ({ node, ctx }) => {
+  const attrGuard = useEscapeGuard();
+  const valGuard = useEscapeGuard();
+  const set = (patch: Partial<Condition>) => ctx.change(node.id, (n) => ({ ...(n as Condition), ...patch }));
+  const dateAttr = node.attr !== "" && isDateAttr(node.attr, ctx.schema) && ["equals", "gte", "lte"].includes(node.op);
+  const valOptions = node.attr.toLowerCase() === "objectclass"
+    ? (ctx.schema?.objectClasses ?? [])
+        .filter((oc) => !node.value || oc.name.toLowerCase().startsWith(node.value.toLowerCase()))
+        .slice(0, 30)
+        .map((oc) => ({ value: oc.name, label: `${oc.name} [${oc.kind}]` }))
+    : [];
+
+  return (
+    <Space.Compact style={{ width: "100%" }} size="small">
+      <AutoComplete
+        value={node.attr}
+        onChange={attrGuard.guard((v: string) => set({ attr: v }))}
+        {...({ onKeyDownCapture: attrGuard.onKeyDownCapture } as any)}
+        options={ctx.attrOptions}
+        placeholder="Attribute"
+        size="small"
+        style={{ width: "38%" }}
+        status={node.attr.trim() === "" ? "warning" : undefined}
+        filterOption={(inp, opt) => (opt?.value as string)?.toLowerCase().includes(inp.toLowerCase())}
+      />
+      <Select
+        value={node.op}
+        onChange={(op) => set({ op })}
+        size="small"
+        style={{ width: "24%" }}
+        options={OP_OPTIONS}
+        popupMatchSelectWidth={false}
+      />
+      {dateAttr ? (
+        <DatePicker
+          key={node.id}
+          showTime={{ format: "HH:mm:ss" }}
+          format="YYYY-MM-DD HH:mm:ss"
+          placeholder={node.value || "Pick date & time"}
+          size="small"
+          style={{ width: "32%" }}
+          onChange={(d) => set({ value: d ? toGeneralizedTime(d) : "" })}
+        />
+      ) : (
+        <AutoComplete
+          value={node.value}
+          onChange={valGuard.guard((v: string) => set({ value: v }))}
+          {...({ onKeyDownCapture: valGuard.onKeyDownCapture } as any)}
+          options={valOptions}
+          placeholder={node.op === "wildcard" ? "e.g. J*n*" : "Value"}
+          size="small"
+          style={{ width: "32%" }}
+          disabled={node.op === "present"}
+        />
+      )}
+      <Tooltip title="Remove condition">
+        <Button size="small" icon={<DeleteOutlined />} onClick={() => ctx.change(node.id, () => null)} />
+      </Tooltip>
+    </Space.Compact>
+  );
+};
+
+const GroupBox: React.FC<{ node: Group; ctx: BuilderCtx; isRoot?: boolean }> = ({ node, ctx, isRoot }) => {
+  const add = (child: FilterNode) =>
+    ctx.change(node.id, (n) => ({ ...(n as Group), children: [...(n as Group).children, child] }));
+  const color = node.negate ? "#ff4d4f" : node.logic === "and" ? "#1677ff" : "#722ed1";
+
+  return (
+    <div style={{ borderLeft: `3px solid ${color}`, paddingLeft: 8, display: "flex", flexDirection: "column", gap: 6 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <Checkbox
+          checked={node.negate}
+          onChange={(e) => ctx.change(node.id, (n) => ({ ...(n as Group), negate: e.target.checked }))}
+        >
+          <Text style={{ fontSize: 11 }}>NOT</Text>
+        </Checkbox>
+        <Segmented
+          size="small"
+          value={node.logic}
+          onChange={(v) => ctx.change(node.id, (n) => ({ ...(n as Group), logic: v as "and" | "or" }))}
+          options={[{ value: "and", label: "AND (all)" }, { value: "or", label: "OR (any)" }]}
+        />
+        <div style={{ flex: 1 }} />
+        <Button size="small" type="text" icon={<PlusOutlined />} onClick={() => add(emptyCondition())}>Condition</Button>
+        <Button size="small" type="text" icon={<PlusOutlined />} onClick={() => add(emptyGroup(node.logic === "and" ? "or" : "and"))}>Group</Button>
+        {!isRoot && (
+          <Tooltip title="Remove group">
+            <Button size="small" type="text" danger icon={<DeleteOutlined />} onClick={() => ctx.change(node.id, () => null)} />
+          </Tooltip>
+        )}
+      </div>
+      {node.children.length === 0 && <Text type="secondary" style={{ fontSize: 11 }}>Empty group</Text>}
+      {node.children.map((c) =>
+        c.kind === "group" ? <GroupBox key={c.id} node={c} ctx={ctx} />
+        : c.kind === "cond" ? <ConditionRow key={c.id} node={c} ctx={ctx} />
+        : (
+          <Space.Compact key={c.id} style={{ width: "100%" }} size="small">
+            <Input
+              size="small"
+              value={c.text}
+              onChange={(e) => ctx.change(c.id, (n) => ({ ...(n as Raw), text: e.target.value }))}
+              style={{ fontFamily: "monospace", fontSize: 11 }}
+              addonBefore={<Tooltip title="Extensible match — edited as text">raw</Tooltip>}
+            />
+            <Button size="small" icon={<DeleteOutlined />} onClick={() => ctx.change(c.id, () => null)} />
+          </Space.Compact>
+        ),
+      )}
+    </div>
+  );
+};
 
 interface FilterBuilderProps {
   schema: SchemaInfo | null;
@@ -207,221 +319,116 @@ interface FilterBuilderProps {
   onCommit: (newFilter: string) => void; // update filter + close
 }
 
-export const FilterBuilder: React.FC<FilterBuilderProps> = ({ schema, currentFilter, enterpriseBaseOid, onUpdate, onCommit }) => {
-  const [attr, setAttr] = useState("");
-  const [op, setOp]   = useState("=");
-  const [val, setVal] = useState("");
-  const attrEscapeGuard = useEscapeGuard();
-  const valEscapeGuard = useEscapeGuard();
+const DEFAULT_FILTER = "(objectClass=*)";
 
-  // Pre-populate from current filter when it's a simple single clause
+function initialTree(filter: string): { root: Group; error: string | null } {
+  const f = filter.trim();
+  if (!f || f === DEFAULT_FILTER) return { root: emptyGroup(), error: null };
+  try {
+    return { root: parseFilter(f), error: null };
+  } catch (e) {
+    return { root: emptyGroup(), error: e instanceof FilterParseError ? e.message : String(e) };
+  }
+}
+
+export const FilterBuilder: React.FC<FilterBuilderProps> = ({ schema, currentFilter, enterpriseBaseOid, onUpdate, onCommit }) => {
+  const [{ root, error }, setState] = useState(() => initialTree(currentFilter));
+  const lastEmitted = useRef<string | null>(null);
+
+  // Re-sync when the filter text was changed outside the builder (typed, template, history…)
   useEffect(() => {
-    const parsed = parseSimpleFilter(currentFilter);
-    if (parsed) {
-      setAttr(parsed.attr);
-      setOp(parsed.op);
-      setVal(parsed.val);
-    }
+    if (currentFilter !== lastEmitted.current) setState(initialTree(currentFilter));
   }, [currentFilter]);
 
-  const showDatePicker = op !== "present" && op !== "substring" && isDateAttr(attr, schema);
-
-  // Sort attributes: custom (enterprise OID) first, then operational, then standard
-  const sortedAttrs = (schema?.attributeTypes ?? []).slice().sort((a, b) => {
-    const rank = (at: typeof a) => {
+  const attrOptions = useMemo(() => {
+    const rank = (at: SchemaInfo["attributeTypes"][number]) => {
       if (enterpriseBaseOid && at.oid.startsWith(enterpriseBaseOid)) return 0;
       if (at.usage !== "userApplications") return 1;
       return 2;
     };
-    const r = rank(a) - rank(b);
-    if (r !== 0) return r;
-    return a.name.localeCompare(b.name);
-  });
+    return (schema?.attributeTypes ?? [])
+      .slice()
+      .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))
+      .map((at) => ({
+        value: at.name,
+        label: rank(at) === 0 ? `★ ${at.name}` : rank(at) === 1 ? `${at.name} ⚙` : at.name,
+      }));
+  }, [schema, enterpriseBaseOid]);
 
-  const attrOptions = sortedAttrs
-    .filter((at) => !attr || at.name.toLowerCase().includes(attr.toLowerCase()))
-    .map((at) => ({
-      value: at.name,
-      label: at.usage !== "userApplications"
-        ? `${at.name} ⚙`
-        : enterpriseBaseOid && at.oid.startsWith(enterpriseBaseOid)
-          ? `★ ${at.name}`
-          : at.name,
-    }));
+  const output = toFilterString(root);
 
-  const valOptions =
-    attr.toLowerCase() === "objectclass"
-      ? (schema?.objectClasses ?? [])
-          .filter((oc) => !val || oc.name.toLowerCase().startsWith(val.toLowerCase()))
-          .slice(0, 20)
-          .map((oc) => ({ value: oc.name, label: `${oc.name} [${oc.kind}]` }))
-      : [];
-
-  const buildClause = (): string => {
-    if (!attr) return "";
-    if (op === "present")   return `(${attr}=*)`;
-    if (op === "substring") return `(${attr}=*${val}*)`;
-    if (op === "not")       return `(!(${attr}=${val}))`;
-    return `(${attr}${op}${val})`;
-  };
-
-  const clause = buildClause();
-
-  const handleAdd = (connector: "&" | "|") => {
-    if (!clause) return;
-    const next = currentFilter.trim();
-    let newFilter: string;
-    const isFirst = !next || next === "(objectClass=*)";
-    if (isFirst) {
-      newFilter = clause;
-    } else if (next.startsWith(`(&`) && connector === "&") {
-      const inner = next.slice(2, next.length - 1);
-      newFilter = `(&${inner}${clause})`;
-    } else if (next.startsWith(`(|`) && connector === "|") {
-      const inner = next.slice(2, next.length - 1);
-      newFilter = `(|${inner}${clause})`;
-    } else {
-      newFilter = `(${connector}${next}${clause})`;
-    }
-    if (isFirst) {
-      onCommit(newFilter); // first clause → close builder
-    } else {
-      onUpdate(newFilter); // adding to existing → stay open
-    }
-    setAttr(""); setVal("");
+  const ctx: BuilderCtx = {
+    schema,
+    attrOptions,
+    change: (id, fn) => {
+      const next = updateNode(root, id, fn);
+      setState({ root: next, error: null });
+      const s = toFilterString(next);
+      if (s) {
+        lastEmitted.current = s;
+        onUpdate(s);
+      }
+    },
   };
 
   const quickTemplates = [
-    "(objectClass=*)",
     "(objectClass=person)",
     "(objectClass=inetOrgPerson)",
     "(objectClass=organizationalUnit)",
-    "(objectClass=group)",
-    "(&(objectClass=person)(cn=*))",
+    "(objectClass=groupOfNames)",
+    "(&(objectClass=person)(!(mail=*)))",
+    "(&(objectClass=user)(!(userAccountControl:1.2.840.113556.1.4.803:=2)))",
   ];
 
   return (
-    <div style={{ width: 400 }}>
-      <Space direction="vertical" style={{ width: "100%" }} size={8}>
+    <div style={{ width: 540, display: "flex", flexDirection: "column", gap: 8 }}>
+      {error && (
+        <Text type="warning" style={{ fontSize: 11 }}>
+          Current filter couldn't be parsed ({error}) — starting with an empty builder.
+        </Text>
+      )}
 
-        {/* Attribute + operator + value */}
-        <Space.Compact style={{ width: "100%" }}>
-          <AutoComplete
-            value={attr}
-            onChange={attrEscapeGuard.guard(setAttr)}
-            {...({ onKeyDownCapture: attrEscapeGuard.onKeyDownCapture } as any)}
-            options={attrOptions}
-            placeholder="Attribute"
-            style={{ width: "42%" }}
-            autoFocus
-            onFocus={(e) => (e.target as HTMLInputElement).select()}
-            filterOption={(inp, opt) =>
-              (opt?.value as string)?.toLowerCase().includes(inp.toLowerCase())
-            }
-          />
-          <Select
-            value={op}
-            onChange={setOp}
-            style={{ width: "26%" }}
-            options={[
-              { value: "=",         label: "= equals" },
-              { value: "~=",        label: "~= approx" },
-              { value: ">=",        label: ">= gte" },
-              { value: "<=",        label: "<= lte" },
-              { value: "present",   label: "present" },
-              { value: "substring", label: "=*val*" },
-              { value: "not",       label: "NOT" },
-            ]}
-          />
-          {showDatePicker ? (
-            <DatePicker
-              showTime={{ format: "HH:mm:ss" }}
-              format="YYYY-MM-DD HH:mm:ss"
-              placeholder="Pick date & time"
-              size="small"
-              style={{ width: "32%" }}
-              onChange={(d) => setVal(d ? toGeneralizedTime(d) : "")}
-            />
-          ) : (
-            <AutoComplete
-              value={val}
-              onChange={valEscapeGuard.guard(setVal)}
-              {...({ onKeyDownCapture: valEscapeGuard.onKeyDownCapture } as any)}
-              options={valOptions}
-              placeholder="Value"
-              style={{ width: "32%" }}
-              disabled={op === "present"}
-              filterOption={(inp, opt) =>
-                (opt?.value as string)?.toLowerCase().startsWith(inp.toLowerCase())
-              }
-            />
-          )}
-        </Space.Compact>
+      <div style={{ maxHeight: 360, overflowY: "auto", paddingRight: 4 }}>
+        <GroupBox node={root} ctx={ctx} isRoot />
+      </div>
 
-        {/* Preview */}
-        <div style={{ background: "#f5f5f5", padding: "4px 8px", borderRadius: 4 }}>
-          <Text type="secondary" style={{ fontSize: 11 }}>Preview: </Text>
-          <Text code style={{ fontSize: 11 }}>{clause || "—"}</Text>
-        </div>
+      <div style={{ background: "rgba(127,127,127,0.1)", padding: "4px 8px", borderRadius: 4, wordBreak: "break-all" }}>
+        <Text type="secondary" style={{ fontSize: 11 }}>Filter: </Text>
+        <Text code copyable={!!output} style={{ fontSize: 11 }}>{output || "—"}</Text>
+      </div>
 
-        <Space style={{ width: "100%", justifyContent: "space-between" }}>
-          <Button
-            type="primary"
-            size="small"
-            icon={<PlusOutlined />}
-            disabled={!clause}
-            onClick={() => handleAdd("&")}
-            style={{ flex: 1 }}
-          >
-            {currentFilter && currentFilter !== "(objectClass=*)" ? "AND" : "Set filter"}
-          </Button>
-          <Button
-            size="small"
-            icon={<PlusOutlined />}
-            disabled={!clause}
-            onClick={() => handleAdd("|")}
-            style={{ flex: 1 }}
-          >
-            OR
-          </Button>
-          <Button
-            size="small"
-            danger
-            disabled={!currentFilter || currentFilter === "(objectClass=*)"}
-            onClick={() => onUpdate(`(!(${currentFilter}))`)}
-            title="Wrap current filter in NOT"
-          >
-            NOT
-          </Button>
-          <Button
-            size="small"
-            disabled={!currentFilter || currentFilter === "(objectClass=*)"}
-            onClick={() => onCommit(currentFilter)}
-          >
-            Done
-          </Button>
-        </Space>
-
-        <Divider style={{ margin: "4px 0" }} />
-
-        {/* Quick templates */}
-        <div>
-          <Text type="secondary" style={{ fontSize: 11 }}>Quick templates:</Text>
-          <div style={{ marginTop: 4, display: "flex", flexWrap: "wrap", gap: 4 }}>
-            {quickTemplates.map((t) => (
-              <Tag
-                key={t}
-                style={{ cursor: "pointer", fontFamily: "monospace", fontSize: 10 }}
-                onClick={() => onCommit(t)}
-              >
-                {t}
-              </Tag>
-            ))}
-          </div>
-        </div>
-
+      <Space style={{ justifyContent: "flex-end", width: "100%" }}>
+        <Button
+          size="small"
+          onClick={() => {
+            setState({ root: emptyGroup(), error: null });
+            lastEmitted.current = DEFAULT_FILTER;
+            onUpdate(DEFAULT_FILTER);
+          }}
+        >
+          Clear
+        </Button>
+        <Button size="small" type="primary" disabled={!output} onClick={() => onCommit(output)}>
+          Done
+        </Button>
       </Space>
+
+      <Divider style={{ margin: "2px 0" }} />
+
+      <div>
+        <Text type="secondary" style={{ fontSize: 11 }}>Quick templates:</Text>
+        <div style={{ marginTop: 4, display: "flex", flexWrap: "wrap", gap: 4 }}>
+          {quickTemplates.map((t) => (
+            <Tag
+              key={t}
+              style={{ cursor: "pointer", fontFamily: "monospace", fontSize: 10 }}
+              onClick={() => onCommit(t)}
+            >
+              {t}
+            </Tag>
+          ))}
+        </div>
+      </div>
     </div>
   );
 };
-
