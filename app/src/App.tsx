@@ -6,6 +6,7 @@ import DitTree from "./components/DitTree";
 import EntryDetails from "./components/EntryDetails";
 import SearchView from "./components/SearchView";
 import LogPanel from "./components/LogPanel";
+import UpdateChecker from "./components/UpdateChecker";
 import CommandPalette from "./components/CommandPalette";
 import { useAppStore } from "./store/appStore";
 import { useKeyboardShortcuts } from "./utils/useKeyboardShortcuts";
@@ -82,6 +83,7 @@ const App: React.FC = () => {
 
       <ConnectionDialog />
       <CommandPalette />
+      <UpdateChecker />
     </Layout>
   );
 };

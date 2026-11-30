@@ -17,9 +17,11 @@ export interface UiSlice {
   showOcBrowser: boolean;
   showOcSearch: boolean;
   dateFormat: string;
+  autoUpdateCheck: boolean;
   setShowOcBrowser: (v: boolean) => Promise<void>;
   setShowOcSearch: (v: boolean) => Promise<void>;
   setDateFormat: (fmt: string) => void;
+  setAutoUpdateCheck: (on: boolean) => void;
   browserSplitSize: number;
   searchSplitSize: number;
   setBrowserSplitSize: (size: number) => Promise<void>;
@@ -53,6 +55,7 @@ export const createUiSlice: SliceCreator<UiSlice> = (set, get) => ({
   showOcBrowser: true,
   showOcSearch: true,
   dateFormat: DEFAULT_DATE_FORMAT,
+  autoUpdateCheck: true,
   browserSplitSize: 300,
   searchSplitSize: 360,
   lastExportDir: "",
@@ -106,6 +109,11 @@ export const createUiSlice: SliceCreator<UiSlice> = (set, get) => ({
 
   setDateFormat: (fmt) => {
     set({ dateFormat: fmt });
+    void persistSettings(settingsOf(get()));
+  },
+
+  setAutoUpdateCheck: (on) => {
+    set({ autoUpdateCheck: on });
     void persistSettings(settingsOf(get()));
   },
 

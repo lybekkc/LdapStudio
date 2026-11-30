@@ -111,6 +111,19 @@ npm run tauri build
 # → target/release/bundle/{dmg,msi,deb,appimage}/
 ```
 
+### In-app updates (signing)
+The app checks `releases/latest/download/latest.json` on GitHub via `tauri-plugin-updater`.
+It stays disabled until a public key is configured. One-time setup:
+
+1. `cd app && npx tauri signer generate -w ~/.tauri/ldapstudio.key` (keep the private key **out of git**).
+2. Paste the contents of `~/.tauri/ldapstudio.key.pub` into `plugins.updater.pubkey` in `app/src-tauri/tauri.conf.json`.
+3. Add repository secrets `TAURI_SIGNING_PRIVATE_KEY` (contents of the private key) and
+   `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. CI then builds signed update bundles and uploads `latest.json`
+   (`app/src-tauri/tauri.updater.conf.json` is only applied when the secret is present).
+4. Publish the draft release — `latest` only resolves to published releases.
+
+Updates install on macOS (`.app`), Windows (NSIS/MSI) and Linux AppImage; `.deb` installs are updated via the package manager.
+
 ---
 
 ## 🗂️ Project Structure

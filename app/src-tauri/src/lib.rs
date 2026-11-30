@@ -1,10 +1,12 @@
 mod commands;
 mod secrets;
 mod state;
+mod updater;
 
 use state::AppState;
 use tauri::Manager;
 use commands::*;
+use updater::{updater_status, check_update, install_update};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -19,6 +21,7 @@ pub fn run() {
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(AppState::new())
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::Destroyed = event {
@@ -39,6 +42,7 @@ pub fn run() {
             store_profile_password, delete_profile_password,
             modify_schema_entry, apply_schema_change_remote,
             export_ldif, export_entries, import_ldif,
+            updater_status, check_update, install_update,
         ])
         .run(tauri::generate_context!())
         .expect("error while running LDAP Studio");

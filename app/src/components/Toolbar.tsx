@@ -48,7 +48,7 @@ const Toolbar: React.FC = () => {
     pageSize, setPageSize,
     showOcBrowser, setShowOcBrowser,
     showOcSearch, setShowOcSearch,
-    dateFormat, setDateFormat,
+    dateFormat, setDateFormat, autoUpdateCheck, setAutoUpdateCheck,
     activeProfile,
     writeUnlocked,
     setWriteUnlocked,
@@ -471,6 +471,17 @@ const Toolbar: React.FC = () => {
             <Text type="secondary" style={{ fontSize: 11, display: "block", marginTop: 4 }}>
               Shown next to raw LDAP timestamps in entry details
             </Text>
+          </Form.Item>
+
+          <Divider orientation="left" style={{ fontSize: 12, color: "#888" }}>Updates</Divider>
+
+          <Form.Item label="Check for updates at startup">
+            <Space>
+              <Switch checked={autoUpdateCheck} onChange={setAutoUpdateCheck} />
+              <Button size="small" onClick={() => window.dispatchEvent(new CustomEvent("app-command", { detail: { name: "check-updates" } }))}>
+                Check now
+              </Button>
+            </Space>
           </Form.Item>
 
         </Form>

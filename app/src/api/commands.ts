@@ -150,3 +150,13 @@ export const applySchemaChangeRemote = (
   oldRaw: string,
   newRaw: string,
 ) => invoke<void>("apply_schema_change_remote", { profile, schemaDn, attrName, oldRaw, newRaw });
+
+// ─── Updater ──────────────────────────────────────────────────────────────────
+
+export interface UpdaterStatus { enabled: boolean; currentVersion: string }
+export interface UpdateInfo { version: string; currentVersion: string; notes: string | null; date: string | null }
+
+export const updaterStatus = () => invoke<UpdaterStatus>("updater_status");
+export const checkUpdate   = () => invoke<UpdateInfo | null>("check_update");
+/** Downloads, installs and restarts; emits `update-progress` {downloaded, total}. */
+export const installUpdate = () => invoke<void>("install_update");

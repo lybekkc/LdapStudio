@@ -52,6 +52,7 @@ export interface PersistedSettings {
   lastExportDir: string;
   lastImportDir: string;
   dateFormat: string;
+  autoUpdateCheck: boolean;
 }
 
 export async function getStore(): Promise<Store> {
@@ -130,6 +131,7 @@ export async function loadPersistedSettings(): Promise<PersistedSettings> {
     lastExportDir:    s.lastExportDir    ?? "",
     lastImportDir:    s.lastImportDir    ?? "",
     dateFormat:       s.dateFormat       ?? DEFAULT_DATE_FORMAT,
+    autoUpdateCheck:  s.autoUpdateCheck  ?? true,
   };
 }
 
@@ -139,6 +141,7 @@ export function settingsOf(s: PersistedSettings): PersistedSettings {
     pageSize: s.pageSize, showOcBrowser: s.showOcBrowser, showOcSearch: s.showOcSearch,
     browserSplitSize: s.browserSplitSize, searchSplitSize: s.searchSplitSize,
     lastExportDir: s.lastExportDir, lastImportDir: s.lastImportDir, dateFormat: s.dateFormat,
+    autoUpdateCheck: s.autoUpdateCheck,
   };
 }
 
