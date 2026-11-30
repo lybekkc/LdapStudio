@@ -114,6 +114,9 @@ async fn crud_search_and_schema() {
         .await
         .expect("sorted search");
     assert!(sorted.sorted.is_some());
+
+    let quick = c.quick_search(&base, "(objectClass=*)", &["cn"], 1).await.expect("quick search");
+    assert_eq!(quick.len(), 1);
     assert!(!sorted.entries.is_empty());
 
     c.rename_entry(&user, "cn=Renamed", true, None).await.expect("rename");

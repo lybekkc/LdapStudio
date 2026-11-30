@@ -345,6 +345,31 @@ impl LdapClient {
         Ok(Some(LdapEntry { dn: entry.dn, attributes }))
     }
 
+    /// Small, unpaged subtree search returning at most `limit` entries with only
+    /// `attrs` populated. Size-limit-exceeded (rc 4) is treated as success.
+    pub async fn quick_search(
+        &mut self,
+        base: &str,
+        filter: &str,
+        attrs: &[&str],
+        limit: i32,
+    ) -> Result<Vec<LdapEntry>, LdapError> {
+        let sr = self.ldap
+            .with_search_options(SearchOptions::new().sizelimit(limit).timelimit(5))
+            .search(base, Scope::Subtree, filter, attrs.to_vec())
+            .await?;
+        if !matches!(sr.1.rc, 0 | 4 | 10) {
+            return Err(LdapError::Operation(format!("LDAP error {}: {}", sr.1.rc, sr.1.text)));
+        }
+        Ok(sr.0.into_iter().take(limit.max(0) as usize).map(|raw| {
+            let e = SearchEntry::construct(raw);
+            let attributes = e.attrs.into_iter()
+                .map(|(name, values)| LdapAttribute { name, values, is_operational: false })
+                .collect();
+            LdapEntry { dn: e.dn, attributes }
+        }).collect())
+    }
+
     // ─── Write operations ─────────────────────────────────────────────────────
 
     /// Modify an existing entry using a list of LDAP modification operations.

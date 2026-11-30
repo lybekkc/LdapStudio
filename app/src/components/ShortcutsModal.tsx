@@ -16,6 +16,7 @@ const shortcuts = [
   { category: "Navigation",    key: `${mod}+2`,      action: "Switch to Search tab"     },
   { category: "Navigation",    key: `${mod}+3`,      action: "Switch to Schema tab"     },
   { category: "Browser",       key: `F5`,            action: "Refresh DIT tree"         },
+  { category: "General",       key: `${mod}+K`,      action: "Command palette (commands, entries, DNs, saved searches, profiles)" },
   { category: "General",       key: `${mod}+Shift+N`, action: "New window (independent connection)" },
   { category: "General",       key: `F1`,            action: "Open Help"                },
   { category: "General",       key: `?`,             action: "Open keyboard shortcuts"  },

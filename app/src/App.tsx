@@ -6,6 +6,7 @@ import DitTree from "./components/DitTree";
 import EntryDetails from "./components/EntryDetails";
 import SearchView from "./components/SearchView";
 import LogPanel from "./components/LogPanel";
+import CommandPalette from "./components/CommandPalette";
 import { useAppStore } from "./store/appStore";
 import { useKeyboardShortcuts } from "./utils/useKeyboardShortcuts";
 
@@ -80,6 +81,7 @@ const App: React.FC = () => {
       </Layout>
 
       <ConnectionDialog />
+      <CommandPalette />
     </Layout>
   );
 };

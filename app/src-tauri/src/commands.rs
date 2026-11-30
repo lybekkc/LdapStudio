@@ -173,6 +173,16 @@ pub async fn get_entry(dn: String, window: tauri::Window,
     g.as_mut().ok_or("Not connected")?.get_entry(&dn).await.map_err(err_str)
 }
 
+#[tauri::command]
+pub async fn quick_search(base: String, filter: String, limit: Option<i32>, window: tauri::Window,
+    app_state: State<'_, AppState>) -> Result<Vec<LdapEntry>, String> {
+    let state = app_state.session(window.label()).await;
+    let mut g = state.client.lock().await;
+    g.as_mut().ok_or("Not connected")?
+        .quick_search(&base, &filter, &["objectClass", "cn", "displayName", "uid", "mail"], limit.unwrap_or(20))
+        .await.map_err(err_str)
+}
+
 // ─── Paged search with cancellation ──────────────────────────────────────────
 
 #[allow(clippy::too_many_arguments)]

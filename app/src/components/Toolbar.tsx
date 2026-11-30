@@ -6,7 +6,7 @@ import {
   SettingOutlined, TagsOutlined, LockOutlined, UnlockOutlined,
   LoadingOutlined, WifiOutlined, CloseCircleOutlined,
   DownloadOutlined, UploadOutlined, TableOutlined, HistoryOutlined,
-  QuestionCircleOutlined, CopyOutlined, DiffOutlined, PlusSquareOutlined,
+  QuestionCircleOutlined, CopyOutlined, ThunderboltOutlined, DiffOutlined, PlusSquareOutlined,
 } from "@ant-design/icons";
 import { useAppStore } from "../store/appStore";
 import { openNewWindow } from "../api/commands";
@@ -15,6 +15,7 @@ import UndoHistoryDrawer from "./UndoHistoryDrawer";
 import ShortcutsModal from "./ShortcutsModal";
 import type { AppTab } from "../types";
 import { LdapIcon } from "./LdapIcon";
+import { PALETTE_SHORTCUT, dispatchAppCommand } from "./CommandPalette";
 
 const LdifExportDialog = lazy(() => import("./LdifDialog").then(m => ({ default: m.LdifExportDialog })));
 const LdifImportDialog = lazy(() => import("./LdifDialog").then(m => ({ default: m.LdifImportDialog })));
@@ -73,6 +74,21 @@ const Toolbar: React.FC = () => {
     const handler = () => setShortcutsOpen(true);
     window.addEventListener("show-shortcuts", handler);
     return () => window.removeEventListener("show-shortcuts", handler);
+  }, []);
+
+  // Dialogs opened from the command palette
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const name = (e as CustomEvent).detail?.name;
+      if (name === "ldif-export") setExportOpen(true);
+      else if (name === "ldif-import") setImportOpen(true);
+      else if (name === "csv-export") setCsvExportOpen(true);
+      else if (name === "settings") setSettingsOpen(true);
+      else if (name === "shortcuts") setShortcutsOpen(true);
+      else if (name === "help") setHelpOpen(true);
+    };
+    window.addEventListener("app-command", handler);
+    return () => window.removeEventListener("app-command", handler);
   }, []);
 
   // F1 opens help
@@ -265,6 +281,16 @@ const Toolbar: React.FC = () => {
           type="text"
           icon={<SettingOutlined />}
           onClick={() => setSettingsOpen(true)}
+          style={{ color: "#ffffffaa" }}
+        />
+      </Tooltip>
+
+      {/* Command palette */}
+      <Tooltip title={`Command palette (${PALETTE_SHORTCUT})`}>
+        <Button
+          type="text"
+          icon={<ThunderboltOutlined />}
+          onClick={() => dispatchAppCommand("palette")}
           style={{ color: "#ffffffaa" }}
         />
       </Tooltip>

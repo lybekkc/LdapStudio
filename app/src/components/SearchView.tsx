@@ -111,6 +111,19 @@ const SearchView: React.FC = () => {
     runSearch(s.baseDn, s.filter, s.scope, opts);
   };
 
+  // Saved searches launched from the command palette
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const { name, detail } = (e as CustomEvent).detail ?? {};
+      if (name !== "run-saved-search") return;
+      const s = savedSearches.find((x) => x.id === detail);
+      if (s) handleApplySaved(s);
+    };
+    window.addEventListener("app-command", handler);
+    return () => window.removeEventListener("app-command", handler);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedSearches]);
+
   const handleSave = async (s: SavedSearch) => {
     await saveSearch(s);
     setSaveModalOpen(false);
