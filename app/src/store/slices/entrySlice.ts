@@ -2,6 +2,7 @@ import type { ChildrenPage, ClipboardEntry, LdapEntry, LdapMod, NewEntry, UndoRe
 import * as api from "../../api/commands";
 import { isConnectionError } from "../connection";
 import { SENSITIVE_ATTRS, SKIP_ON_COPY } from "../persistence";
+import { broadcast } from "../sync";
 import type { SliceCreator } from "./types";
 
 export interface EntrySlice {
@@ -247,15 +248,16 @@ export const createEntrySlice: SliceCreator<EntrySlice> = (set, get) => ({
         !SKIP_ON_COPY.has(a.name.toLowerCase())
       )
       .map(a => ({ name: a.name, value: a.values[0] ?? "" }));
-    set({
-      clipboardEntry: {
-        sourceDn: entry.dn,
-        rdnAttr,
-        objectClasses,
-        attrs,
-        timestamp: new Date().toISOString(),
-      },
-    });
+    const clipboardEntry: ClipboardEntry = {
+      sourceDn: entry.dn,
+      rdnAttr,
+      objectClasses,
+      attrs,
+      timestamp: new Date().toISOString(),
+    };
+    set({ clipboardEntry });
+    // Share with other windows so entries can be copied between servers
+    broadcast("clipboard", undefined, clipboardEntry);
   },
 
   clearEntryClipboard: () => set({ clipboardEntry: null }),

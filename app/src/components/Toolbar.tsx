@@ -6,9 +6,10 @@ import {
   SettingOutlined, TagsOutlined, LockOutlined, UnlockOutlined,
   LoadingOutlined, WifiOutlined, CloseCircleOutlined,
   DownloadOutlined, UploadOutlined, TableOutlined, HistoryOutlined,
-  QuestionCircleOutlined, CopyOutlined, DiffOutlined,
+  QuestionCircleOutlined, CopyOutlined, DiffOutlined, PlusSquareOutlined,
 } from "@ant-design/icons";
 import { useAppStore } from "../store/appStore";
+import { openNewWindow } from "../api/commands";
 import { MAX_RECONNECT_ATTEMPTS } from "../store/appStore";
 import { LdifExportDialog, LdifImportDialog } from "./LdifDialog";
 import CsvExportDialog from "./CsvExportDialog";
@@ -29,7 +30,7 @@ function profileColor(name: string): string {
 }
 
 const Toolbar: React.FC = () => {
-  const { modal } = AntApp.useApp();
+  const { modal, message } = AntApp.useApp();
   const {
     connected,
     serverInfo,
@@ -246,6 +247,15 @@ const Toolbar: React.FC = () => {
           )}
         </Space>
       )}
+
+      <Tooltip title={`New window — connect to another server side by side (${navigator.platform.toUpperCase().includes("MAC") ? "⌘" : "Ctrl"}+Shift+N)`}>
+        <Button
+          type="text"
+          icon={<PlusSquareOutlined />}
+          onClick={() => openNewWindow().catch((e) => message.error(`Could not open window: ${e}`))}
+          style={{ color: "#ffffffaa" }}
+        />
+      </Tooltip>
 
       {/* Settings button */}
       <Tooltip title="Settings">

@@ -1,6 +1,7 @@
 import type { UndoRecord } from "../../types";
 import * as api from "../../api/commands";
 import { UNDO_MAX_RECORDS, loadUndoRecords, saveUndoRecords } from "../persistence";
+import { broadcast } from "../sync";
 import type { SliceCreator } from "./types";
 
 export interface UndoSlice {
@@ -26,9 +27,10 @@ export const createUndoSlice: SliceCreator<UndoSlice> = (set, get) => ({
   pushUndo: async (record) => {
     const profileId = get().activeProfile?.id;
     if (!profileId) return;
-    const updated = [record, ...get().undoHistory].slice(0, UNDO_MAX_RECORDS);
+    const updated = [record, ...await loadUndoRecords(profileId)].slice(0, UNDO_MAX_RECORDS);
     set({ undoHistory: updated });
     await saveUndoRecords(profileId, updated);
+    broadcast("undo", profileId);
   },
 
   performUndo: async (id) => {
@@ -76,9 +78,10 @@ export const createUndoSlice: SliceCreator<UndoSlice> = (set, get) => ({
   removeUndoRecord: async (id) => {
     const profileId = get().activeProfile?.id;
     if (!profileId) return;
-    const updated = get().undoHistory.filter(r => r.id !== id);
+    const updated = (await loadUndoRecords(profileId)).filter(r => r.id !== id);
     set({ undoHistory: updated });
     await saveUndoRecords(profileId, updated);
+    broadcast("undo", profileId);
   },
 
   clearUndoHistory: async () => {
@@ -86,5 +89,6 @@ export const createUndoSlice: SliceCreator<UndoSlice> = (set, get) => ({
     if (!profileId) return;
     set({ undoHistory: [] });
     await saveUndoRecords(profileId, []);
+    broadcast("undo", profileId);
   },
 });

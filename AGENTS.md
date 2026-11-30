@@ -56,11 +56,13 @@ cargo test -p ldap-core --features ts export_bindings
 
 ## Shared App State (Rust)
 
-`AppState` in `app/src-tauri/src/state.rs` holds all Tauri session state behind `tokio::sync::Mutex`:
-- `client: Mutex<Option<LdapClient>>` — single LDAP connection; commands call `g.as_mut().ok_or("Not connected")?`
+`AppState` in `app/src-tauri/src/state.rs` holds one `Session` **per window** (keyed by window label), so each window has an independent LDAP connection. Session-bound commands take `window: tauri::Window, app_state: State<'_, AppState>` and start with `let state = app_state.session(window.label()).await;`. The session is dropped (search cancelled, connection unbound) when its window is destroyed. `Session` fields, all behind `tokio::sync::Mutex`:
+- `client: Mutex<Option<LdapClient>>` — the window's LDAP connection; commands call `g.as_mut().ok_or("Not connected")?`
 - `tree_cookies: Mutex<HashMap<String, Vec<u8>>>` — per-DN paging cookies for DIT tree
 - `search_cancel: Mutex<Option<CancellationToken>>` — replaced per search; call `.cancel()` to abort
 - `page_size: Mutex<i32>` — shared by search and tree, set from frontend
+
+New windows are created by `open_new_window` (labels `window-N`, matched by `window-*` in `capabilities/default.json`). It must stay an `async` command — creating windows from sync commands deadlocks on Windows. Each window has its own JS context and Zustand store; the plugin-store files are shared, so writers re-read before modifying and call `broadcast()` from `store/sync.ts` so other windows reload (profiles, saved searches, undo history, entry clipboard).
 
 ## Frontend State (Zustand)
 

@@ -12,6 +12,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - When editing a saved profile the password field may be left blank to keep the stored password
 
 ### Added
+- **Multiple windows** — open a new window (toolbar button or ⌘/Ctrl+Shift+N) with its own independent connection to browse several servers side by side; the window title shows the connected profile, and the entry clipboard works across windows (copy from one server, paste into another)
 - **TLS options per profile** — extra CA certificate, client certificate + key (mutual TLS), and "skip verification" for test servers
 - **SASL EXTERNAL** — bind with a TLS client certificate
 - **SASL GSSAPI (Kerberos)** — on Windows (SSPI) and Linux (MIT krb5); not available on macOS

@@ -2,9 +2,10 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Default permissions for LDAP Studio",
-  "windows": ["main"],
+  "windows": ["main", "window-*"],
   "permissions": [
     "core:default",
+    "core:window:allow-set-title",
     "store:allow-get",
     "store:allow-set",
     "store:allow-delete",

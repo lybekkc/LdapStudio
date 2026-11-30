@@ -9,20 +9,39 @@ use tauri::State;
 use tokio_util::sync::CancellationToken;
 
 use crate::secrets;
-use crate::state::{err_str, AppState};
+use crate::state::{err_str, AppState, Session};
 
 // ─── Connection ───────────────────────────────────────────────────────────────
 
 #[tauri::command]
 pub async fn connect(
     profile: ConnectionProfile,
-    state: State<'_, AppState>,
+    window: tauri::Window,
+    app_state: State<'_, AppState>,
 ) -> Result<ServerInfo, String> {
+    let state = app_state.session(window.label()).await;
     let client = LdapClient::connect(&secrets::with_stored_password(profile).await).await.map_err(err_str)?;
     let info = client.server_info.clone();
     *state.client.lock().await = Some(client);
     tracing::info!("Connected – base DN: {}", info.active_base_dn);
     Ok(info)
+}
+
+/// Open an additional application window with its own independent LDAP session.
+#[tauri::command]
+pub async fn open_new_window(app: tauri::AppHandle) -> Result<String, String> {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use tauri::{WebviewUrl, WebviewWindowBuilder};
+    static NEXT: AtomicU32 = AtomicU32::new(2);
+    let n = NEXT.fetch_add(1, Ordering::Relaxed);
+    let label = format!("window-{n}");
+    WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("index.html".into()))
+        .title(format!("LDAP Studio ({n})"))
+        .inner_size(1440.0, 900.0)
+        .min_inner_size(900.0, 600.0)
+        .build()
+        .map_err(err_str)?;
+    Ok(label)
 }
 
 /// Build-time capabilities the UI needs (e.g. GSSAPI is unavailable on macOS).
@@ -35,8 +54,10 @@ pub fn platform_capabilities() -> serde_json::Value {
 #[tauri::command]
 pub async fn set_active_base_dn(
     dn: String,
-    state: State<'_, AppState>,
+    window: tauri::Window,
+    app_state: State<'_, AppState>,
 ) -> Result<(), String> {
+    let state = app_state.session(window.label()).await;
     let mut guard = state.client.lock().await;
     let client = guard.as_mut().ok_or("Not connected")?;
     tracing::info!("Active base DN changed to: {}", dn);
@@ -45,7 +66,9 @@ pub async fn set_active_base_dn(
 }
 
 #[tauri::command]
-pub async fn disconnect(state: State<'_, AppState>) -> Result<(), String> {
+pub async fn disconnect(window: tauri::Window,
+    app_state: State<'_, AppState>) -> Result<(), String> {
+    let state = app_state.session(window.label()).await;
     let mut guard = state.client.lock().await;
     if let Some(mut client) = guard.take() {
         client.disconnect().await.map_err(err_str)?;
@@ -56,7 +79,9 @@ pub async fn disconnect(state: State<'_, AppState>) -> Result<(), String> {
 /// Lightweight keepalive — reads one rootDSE attribute.
 /// Lightweight keepalive — returns Ok(true) if still connected.
 #[tauri::command]
-pub async fn ping(state: State<'_, AppState>) -> Result<bool, String> {
+pub async fn ping(window: tauri::Window,
+    app_state: State<'_, AppState>) -> Result<bool, String> {
+    let state = app_state.session(window.label()).await;
     let mut guard = state.client.lock().await;
     let client = guard.as_mut().ok_or("Not connected")?;
     client.ping().await.map(|_| true).map_err(|e| e.to_string())
@@ -70,8 +95,10 @@ pub async fn modify_schema_entry(
     attr_name: String,
     old_raw:   String,
     new_raw:   String,
-    state: State<'_, AppState>,
+    window: tauri::Window,
+    app_state: State<'_, AppState>,
 ) -> Result<(), String> {
+    let state = app_state.session(window.label()).await;
     let mut g = state.client.lock().await;
     let client = g.as_mut().ok_or("Not connected")?;
     client
@@ -102,7 +129,9 @@ pub async fn apply_schema_change_remote(
 // ─── DIT browser ─────────────────────────────────────────────────────────────
 
 #[tauri::command]
-pub async fn list_children(dn: String, state: State<'_, AppState>) -> Result<ChildrenPage, String> {
+pub async fn list_children(dn: String, window: tauri::Window,
+    app_state: State<'_, AppState>) -> Result<ChildrenPage, String> {
+    let state = app_state.session(window.label()).await;
     state.tree_cookies.lock().await.remove(&dn);
     let page_size = *state.page_size.lock().await;
     let mut g = state.client.lock().await;
@@ -115,7 +144,9 @@ pub async fn list_children(dn: String, state: State<'_, AppState>) -> Result<Chi
 }
 
 #[tauri::command]
-pub async fn list_children_more(dn: String, state: State<'_, AppState>) -> Result<ChildrenPage, String> {
+pub async fn list_children_more(dn: String, window: tauri::Window,
+    app_state: State<'_, AppState>) -> Result<ChildrenPage, String> {
+    let state = app_state.session(window.label()).await;
     let cookie = state.tree_cookies.lock().await.get(&dn).cloned().unwrap_or_default();
     let page_size = *state.page_size.lock().await;
     let mut g = state.client.lock().await;
@@ -127,13 +158,17 @@ pub async fn list_children_more(dn: String, state: State<'_, AppState>) -> Resul
 }
 
 #[tauri::command]
-pub async fn set_page_size(size: i32, state: State<'_, AppState>) -> Result<(), String> {
+pub async fn set_page_size(size: i32, window: tauri::Window,
+    app_state: State<'_, AppState>) -> Result<(), String> {
+    let state = app_state.session(window.label()).await;
     *state.page_size.lock().await = size.clamp(10, 5000);
     Ok(())
 }
 
 #[tauri::command]
-pub async fn get_entry(dn: String, state: State<'_, AppState>) -> Result<LdapEntry, String> {
+pub async fn get_entry(dn: String, window: tauri::Window,
+    app_state: State<'_, AppState>) -> Result<LdapEntry, String> {
+    let state = app_state.session(window.label()).await;
     let mut g = state.client.lock().await;
     g.as_mut().ok_or("Not connected")?.get_entry(&dn).await.map_err(err_str)
 }
@@ -142,7 +177,7 @@ pub async fn get_entry(dn: String, state: State<'_, AppState>) -> Result<LdapEnt
 
 #[allow(clippy::too_many_arguments)]
 async fn run_search(
-    state: &AppState,
+    state: &Session,
     base: &str, filter: &str, scope: &str,
     page_size: i32, reset: bool,
     attrs: Option<Vec<String>>,
@@ -178,8 +213,10 @@ pub async fn search_page(
     size_limit: Option<i32>,
     time_limit: Option<i32>,
     deref: Option<String>,
-    state: State<'_, AppState>,
+    window: tauri::Window,
+    app_state: State<'_, AppState>,
 ) -> Result<SearchPage, String> {
+    let state = app_state.session(window.label()).await;
     let cancel = CancellationToken::new();
     *state.search_cancel.lock().await = Some(cancel.clone());
     run_search(&state, &base, &filter, &scope, page_size.unwrap_or(100), true,
@@ -194,8 +231,10 @@ pub async fn search_next_page(
     size_limit: Option<i32>,
     time_limit: Option<i32>,
     deref: Option<String>,
-    state: State<'_, AppState>,
+    window: tauri::Window,
+    app_state: State<'_, AppState>,
 ) -> Result<SearchPage, String> {
+    let state = app_state.session(window.label()).await;
     let cancel = CancellationToken::new();
     *state.search_cancel.lock().await = Some(cancel.clone());
     run_search(&state, &base, &filter, &scope, page_size.unwrap_or(100), false,
@@ -203,7 +242,9 @@ pub async fn search_next_page(
 }
 
 #[tauri::command]
-pub async fn cancel_search(state: State<'_, AppState>) -> Result<(), String> {
+pub async fn cancel_search(window: tauri::Window,
+    app_state: State<'_, AppState>) -> Result<(), String> {
+    let state = app_state.session(window.label()).await;
     if let Some(t) = state.search_cancel.lock().await.take() { t.cancel(); }
     Ok(())
 }
@@ -211,7 +252,9 @@ pub async fn cancel_search(state: State<'_, AppState>) -> Result<(), String> {
 // ─── Schema ───────────────────────────────────────────────────────────────────
 
 #[tauri::command]
-pub async fn get_schema(state: State<'_, AppState>) -> Result<SchemaInfo, String> {
+pub async fn get_schema(window: tauri::Window,
+    app_state: State<'_, AppState>) -> Result<SchemaInfo, String> {
+    let state = app_state.session(window.label()).await;
     let mut g = state.client.lock().await;
     g.as_mut().ok_or("Not connected")?.get_schema().await.map_err(err_str)
 }
@@ -232,8 +275,10 @@ pub async fn fetch_remote_schema(profile: ConnectionProfile) -> Result<SchemaInf
 pub async fn modify_entry(
     dn: String,
     mods: Vec<LdapMod>,
-    state: State<'_, AppState>,
+    window: tauri::Window,
+    app_state: State<'_, AppState>,
 ) -> Result<(), String> {
+    let state = app_state.session(window.label()).await;
     let mut g = state.client.lock().await;
     g.as_mut().ok_or("Not connected")?
         .modify_entry(&dn, mods).await.map_err(err_str)
@@ -242,8 +287,10 @@ pub async fn modify_entry(
 #[tauri::command]
 pub async fn delete_entry(
     dn: String,
-    state: State<'_, AppState>,
+    window: tauri::Window,
+    app_state: State<'_, AppState>,
 ) -> Result<(), String> {
+    let state = app_state.session(window.label()).await;
     let mut g = state.client.lock().await;
     g.as_mut().ok_or("Not connected")?
         .delete_entry(&dn).await.map_err(err_str)
@@ -252,8 +299,10 @@ pub async fn delete_entry(
 #[tauri::command]
 pub async fn add_entry(
     entry: NewEntry,
-    state: State<'_, AppState>,
+    window: tauri::Window,
+    app_state: State<'_, AppState>,
 ) -> Result<(), String> {
+    let state = app_state.session(window.label()).await;
     let mut g = state.client.lock().await;
     g.as_mut().ok_or("Not connected")?
         .add_entry(&entry).await.map_err(err_str)
@@ -265,8 +314,10 @@ pub async fn rename_entry(
     new_rdn:        String,
     delete_old_rdn: bool,
     new_superior:   Option<String>,
-    state: State<'_, AppState>,
+    window: tauri::Window,
+    app_state: State<'_, AppState>,
 ) -> Result<(), String> {
+    let state = app_state.session(window.label()).await;
     let mut g = state.client.lock().await;
     g.as_mut().ok_or("Not connected")?
         .rename_entry(&dn, &new_rdn, delete_old_rdn, new_superior.as_deref())
@@ -277,8 +328,10 @@ pub async fn rename_entry(
 pub async fn analyze_siblings(
     parent_dn: String,
     sample_size: Option<i32>,
-    state: State<'_, AppState>,
+    window: tauri::Window,
+    app_state: State<'_, AppState>,
 ) -> Result<SiblingAnalysis, String> {
+    let state = app_state.session(window.label()).await;
     let size = sample_size.unwrap_or(25).clamp(5, 200);
     let mut g = state.client.lock().await;
     g.as_mut().ok_or("Not connected")?
@@ -387,8 +440,10 @@ pub async fn export_ldif(
     scope:               String,
     include_operational: bool,
     max_entries:         usize,
-    state: State<'_, AppState>,
+    window: tauri::Window,
+    app_state: State<'_, AppState>,
 ) -> Result<String, String> {
+    let state = app_state.session(window.label()).await;
     let ldap_scope = match scope.as_str() {
         "base" => Scope::Base,
         "one"  => Scope::OneLevel,
@@ -414,8 +469,10 @@ pub async fn export_entries(
     scope:               String,
     include_operational: bool,
     max_entries:         usize,
-    state: State<'_, AppState>,
+    window: tauri::Window,
+    app_state: State<'_, AppState>,
 ) -> Result<Vec<LdapEntry>, String> {
+    let state = app_state.session(window.label()).await;
     let ldap_scope = match scope.as_str() {
         "base" => Scope::Base,
         "one"  => Scope::OneLevel,
@@ -449,8 +506,10 @@ pub async fn import_ldif(
     content:           String,
     dry_run:           bool,
     continue_on_error: bool,
-    state: State<'_, AppState>,
+    window: tauri::Window,
+    app_state: State<'_, AppState>,
 ) -> Result<LdifImportResult, String> {
+    let state = app_state.session(window.label()).await;
     let ops = parse_ldif(&content);
     let mut result = LdifImportResult::default();
 

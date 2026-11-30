@@ -3,6 +3,7 @@ mod secrets;
 mod state;
 
 use state::AppState;
+use tauri::Manager;
 use commands::*;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -19,8 +20,17 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .manage(AppState::new())
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::Destroyed = event {
+                let app = window.app_handle().clone();
+                let label = window.label().to_string();
+                tauri::async_runtime::spawn(async move {
+                    app.state::<AppState>().remove_session(&label).await;
+                });
+            }
+        })
         .invoke_handler(tauri::generate_handler![
-            connect, disconnect, ping, platform_capabilities, set_active_base_dn,
+            connect, disconnect, ping, platform_capabilities, open_new_window, set_active_base_dn,
             list_children, list_children_more, get_entry, set_page_size,
             search_page, search_next_page, cancel_search,
             get_schema, fetch_remote_schema,

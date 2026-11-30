@@ -1,7 +1,8 @@
 import type { LdapEntry, SavedSearch, SearchRunOptions } from "../../types";
 import * as api from "../../api/commands";
 import { isConnectionError } from "../connection";
-import { saveProfileSearches } from "../persistence";
+import { loadProfileSearches, saveProfileSearches } from "../persistence";
+import { broadcast } from "../sync";
 import type { SliceCreator } from "./types";
 
 export interface SearchSlice {
@@ -93,20 +94,22 @@ export const createSearchSlice: SliceCreator<SearchSlice> = (set, get) => ({
   saveSearch: async (s) => {
     const profileId = get().activeProfile?.id;
     if (!profileId) return;
-    const current = get().savedSearches;
+    const current = await loadProfileSearches(profileId);
     const exists = current.findIndex((x) => x.id === s.id);
     const updated = exists >= 0
       ? current.map((x) => (x.id === s.id ? s : x))
       : [...current, s];
     set({ savedSearches: updated });
     await saveProfileSearches(profileId, updated);
+    broadcast("searches", profileId);
   },
 
   removeSavedSearch: async (id) => {
     const profileId = get().activeProfile?.id;
     if (!profileId) return;
-    const updated = get().savedSearches.filter((s) => s.id !== id);
+    const updated = (await loadProfileSearches(profileId)).filter((s) => s.id !== id);
     set({ savedSearches: updated });
     await saveProfileSearches(profileId, updated);
+    broadcast("searches", profileId);
   },
 });

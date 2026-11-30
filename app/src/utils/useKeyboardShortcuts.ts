@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { message } from 'antd';
 import { useAppStore } from '../store/appStore';
+import { openNewWindow } from '../api/commands';
 
 function isInputTarget(e: KeyboardEvent): boolean {
   const tag = (e.target as HTMLElement)?.tagName;
@@ -27,6 +28,11 @@ export function useKeyboardShortcuts() {
         if (e.key === '1') { e.preventDefault(); setActiveTab('browser'); return; }
         if (e.key === '2') { e.preventDefault(); setActiveTab('search');  return; }
         if (e.key === '3') { e.preventDefault(); setActiveTab('schema');  return; }
+      }
+      if (isMod(e) && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'n') {
+        e.preventDefault();
+        openNewWindow().catch((err) => message.error('Could not open window: ' + err));
+        return;
       }
       if (isInputTarget(e)) return;
       if (isMod(e) && !e.shiftKey && e.key === 'z' && connected) {

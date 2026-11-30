@@ -1,4 +1,4 @@
-import type { ConnectionProfile, ServerInfo } from "../../types";
+import type { ClipboardEntry, ConnectionProfile, ServerInfo } from "../../types";
 import * as api from "../../api/commands";
 import {
   MAX_RECONNECT_ATTEMPTS, RECONNECT_DELAYS, clearKeepalive, clearReconnectTimers,
@@ -7,6 +7,8 @@ import {
 import {
   loadPersistedProfiles, loadPersistedSettings, loadProfileSearches, persistProfiles, secureProfile,
 } from "../persistence";
+import { broadcast, onRemoteChange } from "../sync";
+import { setWindowTitle } from "../windowTitle";
 import type { SliceCreator } from "./types";
 
 export interface ConnectionSlice {
@@ -56,6 +58,13 @@ export const createConnectionSlice: SliceCreator<ConnectionSlice> = (set, get) =
 
 
   initApp: async () => {
+    onRemoteChange((kind, profileId, data) => {
+      if (kind === "clipboard") { set({ clipboardEntry: data as ClipboardEntry }); return; }
+      if (kind === "profiles") { void get().loadProfiles(); return; }
+      if (profileId !== get().activeProfile?.id) return;
+      if (kind === "undo") void get().loadUndoHistory();
+      else void loadProfileSearches(profileId!).then((savedSearches) => set({ savedSearches }));
+    }).catch((e) => console.warn("store-sync listen failed:", e));
     try {
       const [profiles, settings] = await Promise.all([
         loadPersistedProfiles(),
@@ -86,6 +95,7 @@ export const createConnectionSlice: SliceCreator<ConnectionSlice> = (set, get) =
             reconnecting: false, reconnectAttempt: 0,
             reconnectFailed: false, reconnectIn: 0 });
       get().startKeepalive();
+      setWindowTitle(profile.name);
       // Load per-profile undo history and saved searches
       await get().loadUndoHistory();
       const searches = await loadProfileSearches(profile.id);
@@ -101,6 +111,7 @@ export const createConnectionSlice: SliceCreator<ConnectionSlice> = (set, get) =
     clearReconnectTimers();
     clearKeepalive();
     await api.disconnect().catch(() => {});
+    setWindowTitle(null);
     set({
       connected: false,
       serverInfo: null,
@@ -229,7 +240,7 @@ export const createConnectionSlice: SliceCreator<ConnectionSlice> = (set, get) =
       await api.deleteProfilePassword(input.id).catch((e) => console.warn("Could not remove keychain entry:", e));
     }
     const p = await secureProfile(input);
-    const current = get().profiles;
+    const current = await loadPersistedProfiles();
     const existing = current.findIndex((x) => x.id === p.id);
     const updated =
       existing >= 0
@@ -237,12 +248,14 @@ export const createConnectionSlice: SliceCreator<ConnectionSlice> = (set, get) =
         : [...current, p];
     set({ profiles: updated });
     await persistProfiles(updated);
+    broadcast("profiles");
   },
 
   removeProfile: async (id) => {
-    const updated = get().profiles.filter((p) => p.id !== id);
+    const updated = (await loadPersistedProfiles()).filter((p) => p.id !== id);
     set({ profiles: updated });
     await persistProfiles(updated);
+    broadcast("profiles");
     await api.deleteProfilePassword(id).catch((e) => console.warn("Could not remove keychain entry:", e));
   },
 });

@@ -6,6 +6,7 @@ import type {
 
 export const connect    = (profile: ConnectionProfile) => invoke<ServerInfo>("connect", { profile });
 export const disconnect = () => invoke<void>("disconnect");
+export const openNewWindow = () => invoke<string>("open_new_window");
 export const platformCapabilities = () => invoke<{ gssapi: boolean }>("platform_capabilities");
 export const ping       = () => invoke<boolean>("ping");
 export const setActiveBaseDn = (dn: string) => invoke<void>("set_active_base_dn", { dn });
