@@ -6,6 +6,7 @@ import * as api from "../api/commands";
 import {
   changeAttr, mergeChanges, processPoll, toGeneralizedTime, watchFilter, type LiveChange,
 } from "../utils/liveWatch";
+import { useT } from "../i18n/useT";
 
 const { Text } = Typography;
 
@@ -21,6 +22,7 @@ const POLL_LIMIT = 500;
  */
 const LiveWatchButton: React.FC = () => {
   const { serverInfo, selectEntry, refreshDitTree } = useAppStore();
+  const t = useT();
   const [enabled, setEnabled]   = useState(false);
   const [interval, setPollSecs] = useState(10);
   const [changes, setChanges]   = useState<LiveChange[]>([]);
@@ -78,17 +80,17 @@ const LiveWatchButton: React.FC = () => {
     <div style={{ width: 420 }}>
       <Space style={{ marginBottom: 8 }} wrap>
         <Switch size="small" checked={enabled} onChange={(v) => { setEnabled(v); if (!v) setError(null); }} />
-        <Text>Watch for changes every</Text>
+        <Text>{t("live.every")}</Text>
         <Select size="small" value={interval} onChange={setPollSecs} style={{ width: 80 }}
           options={INTERVALS.map((s) => ({ value: s, label: `${s} s` }))} />
       </Space>
       <Text type="secondary" style={{ fontSize: 12, display: "block", marginBottom: 8 }}>
-        Polls <code>{attr}</code> under <code>{base}</code>. Your own edits are hidden; deletions are not detected.
+        {t("live.pollsPrefix")} <code>{attr}</code> {t("live.pollsUnder")} <code>{base}</code>. {t("live.pollsSuffix")}
       </Text>
       {error && <Text type="danger" style={{ fontSize: 12, display: "block" }}>{error}</Text>}
-      {truncated && <Text type="warning" style={{ fontSize: 12, display: "block" }}>More than {POLL_LIMIT} changes in one poll — list may be incomplete.</Text>}
+      {truncated && <Text type="warning" style={{ fontSize: 12, display: "block" }}>{t("live.truncated", { limit: POLL_LIMIT })}</Text>}
       {changes.length === 0 ? (
-        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={enabled ? "No changes yet" : "Watching is off"} />
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={enabled ? t("live.noChanges") : t("live.offEmpty")} />
       ) : (
         <List
           size="small"
@@ -105,16 +107,16 @@ const LiveWatchButton: React.FC = () => {
         />
       )}
       <Space style={{ marginTop: 8 }}>
-        <Button size="small" icon={<ReloadOutlined />} onClick={refreshDitTree}>Refresh tree</Button>
-        <Button size="small" icon={<ClearOutlined />} disabled={!changes.length} onClick={() => setChanges([])}>Clear</Button>
+        <Button size="small" icon={<ReloadOutlined />} onClick={refreshDitTree}>{t("live.refreshTree")}</Button>
+        <Button size="small" icon={<ClearOutlined />} disabled={!changes.length} onClick={() => setChanges([])}>{t("common.clear")}</Button>
       </Space>
     </div>
   );
 
   return (
-    <Popover content={content} title="Live updates" trigger="click" placement="bottomRight"
+    <Popover content={content} title={t("live.title")} trigger="click" placement="bottomRight"
       onOpenChange={(o) => { if (o) setUnseen(0); }}>
-      <Tooltip title={enabled ? "Live updates: on" : "Live updates: off"}>
+      <Tooltip title={enabled ? t("live.on") : t("live.off")}>
         <Badge count={unseen} size="small" offset={[-4, 4]}>
           <Button type="text" size="small" icon={<EyeOutlined />}
             style={{ color: enabled ? "#95de64" : "#ffffffaa" }} />

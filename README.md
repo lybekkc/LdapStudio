@@ -66,6 +66,7 @@
 - **Connection profiles** stored locally (encrypted app data)
 - **Read-only mode** per profile — unlock temporarily as needed
 - **Auto-reconnect** on VPN drop (keepalive ping + exponential backoff)
+- **In-app updates** (signed) and **English / Norwegian UI** (follows the system language by default)
 
 ---
 

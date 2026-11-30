@@ -4,6 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import * as api from "../api/commands";
 import { loadPersistedSettings } from "../store/persistence";
+import { useT } from "../i18n/useT";
 
 const { Text, Paragraph } = Typography;
 const NOTIFY_KEY = "app-update";
@@ -14,13 +15,14 @@ const NOTIFY_KEY = "app-update";
  */
 const UpdateChecker: React.FC = () => {
   const { notification, message } = AntApp.useApp();
+  const t = useT();
   const busy = useRef(false);
 
   const install = useCallback(async (info: api.UpdateInfo) => {
     const render = (pct: number | null) => notification.open({
       key: NOTIFY_KEY, duration: 0, closable: false,
-      message: `Installing LDAP Studio ${info.version}…`,
-      description: pct === null ? <Text type="secondary">Downloading…</Text> : <Progress percent={pct} size="small" />,
+      message: t("update.installing", { version: info.version }),
+      description: pct === null ? <Text type="secondary">{t("update.downloading")}</Text> : <Progress percent={pct} size="small" />,
     });
     render(null);
     const unlisten = await listen<{ downloaded: number; total: number | null }>("update-progress", (e) => {
@@ -31,18 +33,18 @@ const UpdateChecker: React.FC = () => {
       await api.installUpdate(); // restarts the app on success
     } catch (e) {
       notification.error({
-        key: NOTIFY_KEY, duration: 0, message: "Update failed",
+        key: NOTIFY_KEY, duration: 0, message: t("update.failed"),
         description: <>
           <Paragraph style={{ marginBottom: 4 }}>{String(e)}</Paragraph>
           <Text type="secondary" style={{ fontSize: 12 }}>
-            Packages installed via .deb/.rpm must be updated with the system package manager or from the releases page.
+            {t("update.packageHint")}
           </Text>
         </>,
       });
     } finally {
       unlisten();
     }
-  }, [notification]);
+  }, [notification, t]);
 
   const check = useCallback(async (manual: boolean) => {
     if (busy.current) return;
@@ -50,19 +52,19 @@ const UpdateChecker: React.FC = () => {
     try {
       const status = await api.updaterStatus();
       if (!status.enabled) {
-        if (manual) message.info(`Automatic updates are not configured for this build (v${status.currentVersion}).`);
+        if (manual) message.info(t("update.notConfigured", { version: status.currentVersion }));
         return;
       }
       const info = await api.checkUpdate();
       if (!info) {
-        if (manual) message.success(`LDAP Studio ${status.currentVersion} is up to date.`);
+        if (manual) message.success(t("update.upToDate", { version: status.currentVersion }));
         return;
       }
       notification.info({
         key: NOTIFY_KEY, duration: 0, placement: "bottomRight",
-        message: `LDAP Studio ${info.version} is available`,
+        message: t("update.available", { version: info.version }),
         description: <>
-          <Text type="secondary" style={{ fontSize: 12 }}>You have {info.currentVersion}</Text>
+          <Text type="secondary" style={{ fontSize: 12 }}>{t("update.youHave", { version: info.currentVersion })}</Text>
           {info.notes && (
             <Paragraph style={{ maxHeight: 160, overflow: "auto", whiteSpace: "pre-wrap", fontSize: 12, marginTop: 8 }}>
               {info.notes}
@@ -71,18 +73,18 @@ const UpdateChecker: React.FC = () => {
         </>,
         actions: (
           <Space>
-            <Button size="small" onClick={() => notification.destroy(NOTIFY_KEY)}>Later</Button>
-            <Button size="small" type="primary" onClick={() => install(info)}>Install &amp; restart</Button>
+            <Button size="small" onClick={() => notification.destroy(NOTIFY_KEY)}>{t("update.later")}</Button>
+            <Button size="small" type="primary" onClick={() => install(info)}>{t("update.installRestart")}</Button>
           </Space>
         ),
       });
     } catch (e) {
-      if (manual) message.error(`Update check failed: ${e}`);
+      if (manual) message.error(t("update.checkFailed", { error: String(e) }));
       else console.warn("Update check failed:", e);
     } finally {
       busy.current = false;
     }
-  }, [install, message, notification]);
+  }, [install, message, notification, t]);
 
   useEffect(() => {
     if (getCurrentWindow().label !== "main") return;

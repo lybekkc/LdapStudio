@@ -76,6 +76,7 @@ export const createConnectionSlice: SliceCreator<ConnectionSlice> = (set, get) =
             showOcSearch: settings.showOcSearch,
             dateFormat: settings.dateFormat,
             autoUpdateCheck: settings.autoUpdateCheck,
+            language: settings.language,
             browserSplitSize: settings.browserSplitSize,
             searchSplitSize: settings.searchSplitSize,
             lastExportDir: settings.lastExportDir,

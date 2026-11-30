@@ -18,6 +18,8 @@ import ShortcutsModal from "./ShortcutsModal";
 import type { AppTab } from "../types";
 import { LdapIcon } from "./LdapIcon";
 import { PALETTE_SHORTCUT, dispatchAppCommand } from "./CommandPalette";
+import { useT } from "../i18n/useT";
+import { LANGUAGES } from "../i18n";
 
 const LdifExportDialog = lazy(() => import("./LdifDialog").then(m => ({ default: m.LdifExportDialog })));
 const LdifImportDialog = lazy(() => import("./LdifDialog").then(m => ({ default: m.LdifImportDialog })));
@@ -27,6 +29,7 @@ const ServerStatusModal = lazy(() => import("./ServerStatusModal"));
 const SubtreeSyncModal = lazy(() => import("./SubtreeSyncModal"));
 
 const { Text } = Typography;
+const modKey = navigator.platform.toUpperCase().includes("MAC") ? "⌘" : "Ctrl";
 
 // Stable color per profile name — makes it easy to visually tell environments apart
 const TAG_COLORS = ["cyan", "blue", "geekblue", "purple", "magenta", "red", "volcano", "orange", "gold", "lime", "green"];
@@ -49,6 +52,7 @@ const Toolbar: React.FC = () => {
     showOcBrowser, setShowOcBrowser,
     showOcSearch, setShowOcSearch,
     dateFormat, setDateFormat, autoUpdateCheck, setAutoUpdateCheck,
+    language, setLanguage,
     activeProfile,
     writeUnlocked,
     setWriteUnlocked,
@@ -66,6 +70,7 @@ const Toolbar: React.FC = () => {
     setActiveBaseDn,
   } = useAppStore();
 
+  const t = useT();
   const [settingsOpen,   setSettingsOpen]   = useState(false);
   const [exportOpen,     setExportOpen]     = useState(false);
   const [importOpen,     setImportOpen]     = useState(false);
@@ -122,48 +127,46 @@ const Toolbar: React.FC = () => {
 
   const handleUnlock = () => {
     modal.confirm({
-      title: "Enable write access?",
+      title: t("toolbar.unlockTitle"),
       icon: <UnlockOutlined style={{ color: "#fa8c16" }} />,
       content: (
         <div>
-          <p>You are about to enable write access for:</p>
+          <p>{t("toolbar.unlockIntro")}</p>
           <p><strong>{activeProfile?.name}</strong> ({activeProfile?.host})</p>
-          <p style={{ color: "#d4380d" }}>
-            ⚠️ This connection is marked as <strong>read-only</strong>. Be careful with changes!
-          </p>
+          <p style={{ color: "#d4380d" }}>{t("toolbar.unlockWarning")}</p>
         </div>
       ),
-      okText: "Unlock",
+      okText: t("toolbar.unlock"),
       okButtonProps: { danger: true },
-      cancelText: "Cancel",
+      cancelText: t("common.cancel"),
       onOk: () => setWriteUnlocked(true),
     });
   };
 
   const navItems: { key: AppTab; icon: React.ReactNode; label: string }[] = [
-    { key: "browser", icon: <ApartmentOutlined />, label: "Browser" },
-    { key: "search",  icon: <SearchOutlined />,    label: "Search" },
-    { key: "schema",  icon: <DatabaseOutlined />,  label: "Schema" },
-    { key: "compare", icon: <DiffOutlined />,       label: "Compare" },
+    { key: "browser", icon: <ApartmentOutlined />, label: t("tab.browser") },
+    { key: "search",  icon: <SearchOutlined />,    label: t("tab.search") },
+    { key: "schema",  icon: <DatabaseOutlined />,  label: t("tab.schema") },
+    { key: "compare", icon: <DiffOutlined />,       label: t("tab.compare") },
   ];
 
   const serverInfoPopover = serverInfo && (
     <div style={{ minWidth: 280 }}>
       {activeProfile && (
         <div style={{ marginBottom: 6 }}>
-          <Text type="secondary">Profile:</Text>{" "}
+          <Text type="secondary">{t("server.profile")}</Text>{" "}
           <Tag color={profileColor(activeProfile.name)} style={{ fontWeight: 600 }}>{activeProfile.name}</Tag>
         </div>
       )}
       {activeProfile && (
-        <div><Text type="secondary">Host:</Text> {activeProfile.host}:{activeProfile.port}</div>
+        <div><Text type="secondary">{t("server.host")}</Text> {activeProfile.host}:{activeProfile.port}</div>
       )}
-      <div><Text type="secondary">Active base DN:</Text> <Text code style={{ fontSize: 11 }}>{serverInfo.activeBaseDn}</Text></div>
-      <div><Text type="secondary">Vendor:</Text> {serverInfo.vendorName ?? "Unknown"}</div>
-      <div><Text type="secondary">Version:</Text> {serverInfo.vendorVersion ?? "Unknown"}</div>
-      <div><Text type="secondary">LDAP versions:</Text> {serverInfo.supportedLdapVersions.join(", ")}</div>
+      <div><Text type="secondary">{t("server.activeBase")}</Text> <Text code style={{ fontSize: 11 }}>{serverInfo.activeBaseDn}</Text></div>
+      <div><Text type="secondary">{t("server.vendor")}</Text> {serverInfo.vendorName ?? t("common.unknown")}</div>
+      <div><Text type="secondary">{t("server.version")}</Text> {serverInfo.vendorVersion ?? t("common.unknown")}</div>
+      <div><Text type="secondary">{t("server.ldapVersions")}</Text> {serverInfo.supportedLdapVersions.join(", ")}</div>
       <div><Text type="secondary">SASL:</Text> {serverInfo.supportedSaslMechanisms.join(", ") || "—"}</div>
-      <div><Text type="secondary">Naming contexts:</Text></div>
+      <div><Text type="secondary">{t("server.namingContexts")}</Text></div>
       {serverInfo.namingContexts.map((nc) => (
         <div key={nc} style={{ paddingLeft: 12, marginTop: 2 }}>
           <Text
@@ -175,14 +178,14 @@ const Toolbar: React.FC = () => {
               borderColor: nc === serverInfo.activeBaseDn ? "#1677ff" : undefined,
             }}
             onClick={() => { if (nc !== serverInfo.activeBaseDn) setActiveBaseDn(nc); }}
-            title={nc === serverInfo.activeBaseDn ? "Active base DN" : "Click to switch to this"}
+            title={nc === serverInfo.activeBaseDn ? t("server.activeBaseTip") : t("server.switchBaseTip")}
           >
             {nc === serverInfo.activeBaseDn ? "▶ " : ""}{nc}
           </Text>
         </div>
       ))}
       <Button size="small" type="link" icon={<DashboardOutlined />} style={{ paddingLeft: 0, marginTop: 6 }}
-        onClick={() => setStatusOpen(true)}>Server status, monitor &amp; replication…</Button>
+        onClick={() => setStatusOpen(true)}>{t("server.statusLink")}</Button>
     </div>
   );
 
@@ -230,19 +233,19 @@ const Toolbar: React.FC = () => {
       {/* LDIF Import / Export */}
       {connected && (
         <Space size={4}>
-          <Tooltip title="Export to LDIF">
+          <Tooltip title={t("toolbar.exportLdif")}>
             <Button type="text" size="small" icon={<DownloadOutlined />}
               onClick={() => setExportOpen(true)} style={{ color: "#ffffffaa" }} />
           </Tooltip>
-          <Tooltip title="Export to CSV / Excel">
+          <Tooltip title={t("toolbar.exportCsv")}>
             <Button type="text" size="small" icon={<TableOutlined />}
               onClick={() => setCsvExportOpen(true)} style={{ color: "#ffffffaa" }} />
           </Tooltip>
-          <Tooltip title="Import from LDIF">
+          <Tooltip title={t("toolbar.importLdif")}>
             <Button type="text" size="small" icon={<UploadOutlined />}
               onClick={() => setImportOpen(true)} style={{ color: "#ffffffaa" }} />
           </Tooltip>
-          <Tooltip title={`Operation history (${undoHistory.length}) — ⌘H`}>
+          <Tooltip title={t("toolbar.history", { count: undoHistory.length, shortcut: `${modKey}+H` })}>
             <Badge count={undoHistory.length} size="small" offset={[-4, 4]}>
               <Button type="text" size="small" icon={<HistoryOutlined />}
                 onClick={() => setHistoryDrawerOpen(true)} style={{ color: "#ffffffaa" }} />
@@ -251,7 +254,7 @@ const Toolbar: React.FC = () => {
           {clipboardEntry && (
             <Tooltip title={
               <div>
-                <div style={{ fontWeight: 600, marginBottom: 4 }}>Clipboard — ⌘V to paste</div>
+                <div style={{ fontWeight: 600, marginBottom: 4 }}>{t("toolbar.clipboard", { shortcut: `${modKey}+V` })}</div>
                 <div style={{ fontFamily: "monospace", fontSize: 11, wordBreak: "break-all" }}>
                   {clipboardEntry.sourceDn}
                 </div>
@@ -263,7 +266,7 @@ const Toolbar: React.FC = () => {
                     style={{ cursor: "pointer", textDecoration: "underline" }}
                     onClick={clearEntryClipboard}
                   >
-                    Clear clipboard
+                    {t("toolbar.clearClipboard")}
                   </span>
                 </div>
               </div>
@@ -279,17 +282,17 @@ const Toolbar: React.FC = () => {
         </Space>
       )}
 
-      <Tooltip title={`New window — connect to another server side by side (${navigator.platform.toUpperCase().includes("MAC") ? "⌘" : "Ctrl"}+Shift+N)`}>
+      <Tooltip title={t("toolbar.newWindow", { shortcut: `${modKey}+Shift+N` })}>
         <Button
           type="text"
           icon={<PlusSquareOutlined />}
-          onClick={() => openNewWindow().catch((e) => message.error(`Could not open window: ${e}`))}
+          onClick={() => openNewWindow().catch((e) => message.error(t("toolbar.newWindowError", { error: String(e) })))}
           style={{ color: "#ffffffaa" }}
         />
       </Tooltip>
 
       {/* Settings button */}
-      <Tooltip title="Settings">
+      <Tooltip title={t("common.settings")}>
         <Button
           type="text"
           icon={<SettingOutlined />}
@@ -299,7 +302,7 @@ const Toolbar: React.FC = () => {
       </Tooltip>
 
       {/* Command palette */}
-      <Tooltip title={`Command palette (${PALETTE_SHORTCUT})`}>
+      <Tooltip title={t("toolbar.palette", { shortcut: PALETTE_SHORTCUT })}>
         <Button
           type="text"
           icon={<ThunderboltOutlined />}
@@ -309,7 +312,7 @@ const Toolbar: React.FC = () => {
       </Tooltip>
 
       {/* Keyboard shortcuts */}
-      <Tooltip title="Keyboard shortcuts (?)">
+      <Tooltip title={t("toolbar.shortcuts")}>
         <Button
           type="text"
           icon={<QuestionCircleOutlined />}
@@ -319,7 +322,7 @@ const Toolbar: React.FC = () => {
       </Tooltip>
 
       {/* Help */}
-      <Tooltip title="Help (F1)">
+      <Tooltip title={t("toolbar.help")}>
         <Button
           type="text"
           icon={<span style={{ fontSize: 14 }}>📖</span>}
@@ -334,25 +337,25 @@ const Toolbar: React.FC = () => {
           {/* Read-only / write-unlocked indicator */}
           {activeProfile?.readOnly && (
             writeUnlocked ? (
-              <Tooltip title="Write access active — click to lock again">
+              <Tooltip title={t("toolbar.writeActiveTip")}>
                 <Tag
                   color="warning"
                   icon={<UnlockOutlined />}
                   style={{ cursor: "pointer" }}
                   onClick={() => setWriteUnlocked(false)}
                 >
-                  Write access active
+                  {t("toolbar.writeActive")}
                 </Tag>
               </Tooltip>
             ) : (
-              <Tooltip title="Read-only connection — click to temporarily unlock">
+              <Tooltip title={t("toolbar.readOnlyTip")}>
                 <Tag
                   color="default"
                   icon={<LockOutlined />}
                   style={{ cursor: "pointer", color: "#fff", background: "#722ed1", borderColor: "#722ed1" }}
                   onClick={handleUnlock}
                 >
-                  Read-only
+                  {t("toolbar.readOnly")}
                 </Tag>
               </Tooltip>
             )
@@ -373,15 +376,15 @@ const Toolbar: React.FC = () => {
           <LiveWatchButton key={serverInfo.activeBaseDn} />
           <Popover
             content={serverInfoPopover}
-            title="Server info"
+            title={t("toolbar.serverInfo")}
             trigger="click"
             placement="bottomRight"
           >
-            <Tooltip title="Server details">
+            <Tooltip title={t("toolbar.serverDetails")}>
               <Button type="text" size="small" icon={<InfoCircleOutlined />} style={{ color: "#ffffffaa" }} />
             </Tooltip>
           </Popover>
-          <Tooltip title="Disconnect">
+          <Tooltip title={t("common.disconnect")}>
             <Button
               type="text"
               icon={<DisconnectOutlined />}
@@ -392,16 +395,16 @@ const Toolbar: React.FC = () => {
           </Tooltip>
         </Space>
       ) : (
-        <Tooltip title="Connect to LDAP server">
+        <Tooltip title={t("toolbar.connectTip")}>
           <Button type="primary" icon={<ApiOutlined />} onClick={() => setShowConnectionDialog(true)}>
-            Connect
+            {t("common.connect")}
           </Button>
         </Tooltip>
       )}
 
       {/* ── Settings Drawer ──────────────────────────────────────────────────── */}
       <Drawer
-        title={<span><SettingOutlined style={{ marginRight: 8 }} />Settings</span>}
+        title={<span><SettingOutlined style={{ marginRight: 8 }} />{t("common.settings")}</span>}
         placement="right"
         width={320}
         open={settingsOpen}
@@ -409,9 +412,9 @@ const Toolbar: React.FC = () => {
       >
         <Form layout="vertical" size="small">
 
-          <Divider orientation="left" style={{ fontSize: 12, color: "#888" }}>Search & Navigation</Divider>
+          <Divider orientation="left" style={{ fontSize: 12, color: "#888" }}>{t("settings.searchNav")}</Divider>
 
-          <Form.Item label="Results per page (paging)">
+          <Form.Item label={t("settings.pageSize")}>
             <InputNumber
               min={10}
               max={10000}
@@ -421,22 +424,22 @@ const Toolbar: React.FC = () => {
               style={{ width: "100%" }}
             />
             <Text type="secondary" style={{ fontSize: 11 }}>
-              Used for both search results and the DIT tree
+              {t("settings.pageSizeHelp")}
             </Text>
           </Form.Item>
 
-          <Divider orientation="left" style={{ fontSize: 12, color: "#888" }}>Object Class display</Divider>
+          <Divider orientation="left" style={{ fontSize: 12, color: "#888" }}>{t("settings.ocDisplay")}</Divider>
 
           <Form.Item>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
               <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <TagsOutlined style={{ color: "#1677ff" }} />
-                <span>Show in Browser tree</span>
+                <span>{t("settings.ocBrowser")}</span>
               </span>
               <Switch checked={showOcBrowser} onChange={setShowOcBrowser} />
             </div>
             <Text type="secondary" style={{ fontSize: 11, display: "block", marginTop: 4 }}>
-              Shows object class tags next to each node in the DIT tree
+              {t("settings.ocBrowserHelp")}
             </Text>
           </Form.Item>
 
@@ -444,42 +447,53 @@ const Toolbar: React.FC = () => {
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
               <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <TagsOutlined style={{ color: "#1677ff" }} />
-                <span>Show in Search results</span>
+                <span>{t("settings.ocSearch")}</span>
               </span>
               <Switch checked={showOcSearch} onChange={setShowOcSearch} />
             </div>
             <Text type="secondary" style={{ fontSize: 11, display: "block", marginTop: 4 }}>
-              Shows object class tags in the search results list
+              {t("settings.ocSearchHelp")}
             </Text>
           </Form.Item>
 
-          <Divider orientation="left" style={{ fontSize: 12, color: "#888" }}>Date & Time</Divider>
+          <Divider orientation="left" style={{ fontSize: 12, color: "#888" }}>{t("settings.dateTime")}</Divider>
 
-          <Form.Item label="Date display format">
+          <Form.Item label={t("settings.dateFormat")}>
             <Select
               value={dateFormat}
               onChange={setDateFormat}
               style={{ width: "100%" }}
               options={[
-                { value: "DD.MM.YYYY HH:mm:ss", label: "DD.MM.YYYY HH:mm:ss (Norwegian)" },
+                { value: "DD.MM.YYYY HH:mm:ss", label: `DD.MM.YYYY HH:mm:ss (${t("settings.dateNorwegian")})` },
                 { value: "YYYY-MM-DD HH:mm:ss", label: "YYYY-MM-DD HH:mm:ss (ISO)" },
-                { value: "MM/DD/YYYY HH:mm:ss", label: "MM/DD/YYYY HH:mm:ss (US)" },
-                { value: "DD.MM.YYYY", label: "DD.MM.YYYY (date only)" },
-                { value: "YYYY-MM-DD", label: "YYYY-MM-DD (date only, ISO)" },
+                { value: "MM/DD/YYYY HH:mm:ss", label: `MM/DD/YYYY HH:mm:ss (${t("settings.dateUS")})` },
+                { value: "DD.MM.YYYY", label: `DD.MM.YYYY (${t("settings.dateOnly")})` },
+                { value: "YYYY-MM-DD", label: `YYYY-MM-DD (${t("settings.dateOnlyIso")})` },
               ]}
             />
             <Text type="secondary" style={{ fontSize: 11, display: "block", marginTop: 4 }}>
-              Shown next to raw LDAP timestamps in entry details
+              {t("settings.dateFormatHelp")}
             </Text>
           </Form.Item>
 
-          <Divider orientation="left" style={{ fontSize: 12, color: "#888" }}>Updates</Divider>
+          <Divider orientation="left" style={{ fontSize: 12, color: "#888" }}>{t("settings.language")}</Divider>
 
-          <Form.Item label="Check for updates at startup">
+          <Form.Item label={t("settings.languageLabel")}>
+            <Select
+              value={language}
+              onChange={setLanguage}
+              style={{ width: "100%" }}
+              options={LANGUAGES.map((l) => ({ value: l.value, label: l.value === "auto" ? t("settings.languageAuto") : l.label }))}
+            />
+          </Form.Item>
+
+          <Divider orientation="left" style={{ fontSize: 12, color: "#888" }}>{t("settings.updates")}</Divider>
+
+          <Form.Item label={t("settings.autoUpdate")}>
             <Space>
               <Switch checked={autoUpdateCheck} onChange={setAutoUpdateCheck} />
-              <Button size="small" onClick={() => window.dispatchEvent(new CustomEvent("app-command", { detail: { name: "check-updates" } }))}>
-                Check now
+              <Button size="small" onClick={() => dispatchAppCommand("check-updates")}>
+                {t("settings.checkNow")}
               </Button>
             </Space>
           </Form.Item>
@@ -488,7 +502,7 @@ const Toolbar: React.FC = () => {
 
         <div style={{ marginTop: 24, padding: "12px", background: "#f6ffed", border: "1px solid #b7eb8f", borderRadius: 6 }}>
           <Text style={{ fontSize: 11, color: "#52c41a" }}>
-            ✓ Settings are saved automatically
+            {t("settings.autoSaved")}
           </Text>
         </div>
       </Drawer>
@@ -507,7 +521,7 @@ const Toolbar: React.FC = () => {
           <>
             <CloseCircleOutlined style={{ color: "#cf1322", fontSize: 14 }} />
             <Text style={{ fontSize: 12, color: "#cf1322" }}>
-              Connection lost — could not reconnect automatically.
+              {t("toolbar.reconnectFailed")}
             </Text>
             <Button
               size="small"
@@ -516,25 +530,25 @@ const Toolbar: React.FC = () => {
               onClick={() => setShowConnectionDialog(true)}
               style={{ marginLeft: 8 }}
             >
-              Connect manually
+              {t("toolbar.connectManually")}
             </Button>
           </>
         ) : (
           <>
             <LoadingOutlined style={{ color: "#d46b08", fontSize: 14 }} spin />
             <Text style={{ fontSize: 12, color: "#d46b08" }}>
-              <strong>VPN/network lost.</strong>
-              {" "}Reconnecting… attempt {reconnectAttempt}/{MAX_RECONNECT_ATTEMPTS}
-              {reconnectIn > 0 && ` — next in ${reconnectIn}s`}
+              <strong>{t("toolbar.networkLost")}</strong>
+              {" "}{t("toolbar.reconnecting", { attempt: reconnectAttempt, max: MAX_RECONNECT_ATTEMPTS })}
+              {reconnectIn > 0 && t("toolbar.reconnectNext", { secs: reconnectIn })}
             </Text>
-            <Tooltip title="Cancel auto-reconnect">
+            <Tooltip title={t("toolbar.cancelReconnect")}>
               <Button
                 size="small"
                 icon={<WifiOutlined />}
                 onClick={cancelReconnect}
                 style={{ marginLeft: 8 }}
               >
-                Cancel
+                {t("common.cancel")}
               </Button>
             </Tooltip>
           </>

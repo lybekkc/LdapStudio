@@ -22,6 +22,7 @@ import * as api from "../api/commands";
 import { v4 as uuidv4 } from "uuid";
 import { useAppStore } from "../store/appStore";
 import type { AuthMethod, ConnectionProfile, ConnectionType } from "../types";
+import { useT } from "../i18n/useT";
 
 const { Text } = Typography;
 
@@ -121,6 +122,7 @@ export interface ConnectionFormProps {
 }
 
 export const ConnectionForm: React.FC<ConnectionFormProps> = ({ initialValues, onSave, onConnect, loading }) => {
+  const t = useT();
   const [form] = Form.useForm<FormValues>();
   const authKind = Form.useWatch("authKind", form);
   const connectionType = Form.useWatch("connectionType", form);
@@ -159,7 +161,7 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({ initialValues, o
   const initVals = initialValues
     ? profileToForm(initialValues)
     : {
-        name: "New Connection",
+        name: t("conn.defaultName"),
         host: "",
         port: 636,
         connectionType: "LDAPS" as ConnectionType,
@@ -170,13 +172,13 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({ initialValues, o
 
   return (
     <Form form={form} layout="vertical" initialValues={initVals} style={{ maxWidth: 520 }}>
-      <Form.Item name="name" label="Profile name" rules={[{ required: true }]}>
+      <Form.Item name="name" label={t("conn.profileName")} rules={[{ required: true }]}>
         <Input placeholder="My LDAP Server" />
       </Form.Item>
 
-      <Form.Item label="Server" style={{ marginBottom: 0 }}>
+      <Form.Item label={t("conn.server")} style={{ marginBottom: 0 }}>
         <Space.Compact style={{ width: "100%" }}>
-          <Form.Item name="host" noStyle rules={[{ required: true, message: "Host required" }]}>
+          <Form.Item name="host" noStyle rules={[{ required: true, message: t("conn.hostRequired") }]}>
             <Input style={{ width: "70%" }} placeholder="ldap.example.com" />
           </Form.Item>
           <Form.Item name="port" noStyle>
@@ -185,23 +187,23 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({ initialValues, o
         </Space.Compact>
       </Form.Item>
 
-      <Form.Item name="connectionType" label="Connection type">
+      <Form.Item name="connectionType" label={t("conn.type")}>
         <Select
           options={[
-            { value: "PLAIN",     label: "LDAP (plain, port 389)" },
-            { value: "LDAPS",     label: "LDAPS (TLS, port 636)" },
-            { value: "START_TLS", label: "StartTLS (upgrade plain)" },
+            { value: "PLAIN",     label: t("conn.typePlain") },
+            { value: "LDAPS",     label: t("conn.typeLdaps") },
+            { value: "START_TLS", label: t("conn.typeStartTls") },
           ]}
         />
       </Form.Item>
 
-      <Form.Item name="authKind" label="Authentication">
+      <Form.Item name="authKind" label={t("conn.auth")}>
         <Select
           options={[
-            { value: "ANONYMOUS",   label: "Anonymous" },
-            { value: "SIMPLE_BIND", label: "Simple Bind (DN + Password)" },
-            { value: "SASL_EXTERNAL", label: "SASL EXTERNAL (TLS client certificate)" },
-            ...(gssapiSupported ? [{ value: "SASL_GSSAPI", label: "SASL GSSAPI (Kerberos ticket)" }] : []),
+            { value: "ANONYMOUS",   label: t("conn.authAnonymous") },
+            { value: "SIMPLE_BIND", label: t("conn.authSimple") },
+            { value: "SASL_EXTERNAL", label: t("conn.authExternal") },
+            ...(gssapiSupported ? [{ value: "SASL_GSSAPI", label: t("conn.authGssapi") }] : []),
           ]}
         />
       </Form.Item>
@@ -215,22 +217,22 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({ initialValues, o
       {authKind === "SASL_GSSAPI" && (
         <Alert
           type="info" showIcon style={{ marginBottom: 16 }}
-          message="Uses your current Kerberos ticket (kinit / Windows logon). The host name must match the server's ldap/ SPN."
+          message={t("conn.gssapiInfo")}
         />
       )}
 
       {authKind === "SIMPLE_BIND" && (
         <Form.Item
           name="password"
-          label="Password"
+          label={t("conn.password")}
           rules={[{ required: !hasStoredPassword }]}
-          extra={hasStoredPassword ? "Stored securely in the system keychain – leave blank to keep it" : undefined}
+          extra={hasStoredPassword ? t("conn.passwordStored") : undefined}
         >
           <Input.Password placeholder={hasStoredPassword ? "••••••••" : undefined} />
         </Form.Item>
       )}
 
-      <Form.Item name="baseDn" label={<span>Base DN <Text type="secondary">(leave blank to auto-detect)</Text></span>}>
+      <Form.Item name="baseDn" label={<span>Base DN <Text type="secondary">{t("conn.baseDnHint")}</Text></span>}>
         <Input placeholder="dc=example,dc=com" />
       </Form.Item>
 
@@ -238,36 +240,31 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({ initialValues, o
         name="enterpriseBaseOid"
         label={
           <span>
-            Enterprise base OID{" "}
-            <Text type="secondary">(your IANA PEN prefix)</Text>
+            {t("conn.oid")}{" "}
+            <Text type="secondary">{t("conn.oidHint")}</Text>
           </span>
         }
         validateTrigger="onBlur"
         extra={
           <div style={{ fontSize: 11, color: "#888", lineHeight: 1.6 }}>
             <div style={{ marginBottom: 4 }}>
-              Enter the OID prefix that is the <strong>root of all your custom schema</strong>.
-              All object classes and attributes whose OID <em>starts with</em> this prefix
-              will be treated as custom.
+              {t("conn.oidHelp")}
             </div>
             <div style={{ marginBottom: 4 }}>
-              <Text strong style={{ fontSize: 11 }}>Example breakdown:</Text>
+              <Text strong style={{ fontSize: 11 }}>{t("conn.oidExample")}</Text>
               <div style={{ fontFamily: "monospace", fontSize: 11, marginTop: 2, color: "#555" }}>
                 <Text code style={{ fontSize: 10 }}>1.3.6.1.4.1</Text>
-                <Text type="secondary" style={{ fontSize: 10 }}> — IANA enterprises arc</Text>
+                <Text type="secondary" style={{ fontSize: 10 }}>{t("conn.oidArc")}</Text>
                 <br />
                 <Text code style={{ fontSize: 10 }}>1.3.6.1.4.1.<strong>53391</strong></Text>
-                <Text type="secondary" style={{ fontSize: 10 }}> — your PEN (enter this as a minimum)</Text>
+                <Text type="secondary" style={{ fontSize: 10 }}>{t("conn.oidPen")}</Text>
                 <br />
                 <Text code style={{ fontSize: 10 }}>1.3.6.1.4.1.53391<strong>.1.2</strong></Text>
-                <Text type="secondary" style={{ fontSize: 10 }}> — optional sub-arc for more precision</Text>
+                <Text type="secondary" style={{ fontSize: 10 }}>{t("conn.oidSubArc")}</Text>
               </div>
             </div>
             <div>
-              💡 <strong>Tip:</strong> Start with just{" "}
-              <Text code style={{ fontSize: 10 }}>1.3.6.1.4.1.NNNNN</Text>
-              {" "}(your PEN number). You can refine it to a sub-arc later if needed.
-              Find your PEN at{" "}
+              {t("conn.oidTip")}{" "}
               <a href="https://www.iana.org/assignments/enterprise-numbers/" target="_blank" rel="noopener noreferrer">
                 IANA Enterprise Numbers ↗
               </a>
@@ -276,7 +273,7 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({ initialValues, o
         }
         rules={[{
           pattern: /^[0-9]+(\.[0-9]+)*$/,
-          message: "Invalid OID format — use only numbers and dots, e.g. 1.3.6.1.4.1.53391",
+          message: t("conn.oidInvalid"),
         }]}
       >
         <Input
@@ -292,19 +289,19 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({ initialValues, o
           defaultActiveKey={authKind === "SASL_EXTERNAL" ? ["tls"] : []}
           items={[{
             key: "tls",
-            label: "TLS options",
+            label: t("conn.tlsOptions"),
             forceRender: true,
             children: (
               <>
                 {(["caCertPath", "clientCertPath", "clientKeyPath"] as const).map((field) => (
                   <Form.Item
                     key={field}
-                    label={{ caCertPath: "Extra CA certificate (PEM)", clientCertPath: "Client certificate (PEM)", clientKeyPath: "Client private key (PEM)" }[field]}
+                    label={t(({ caCertPath: "conn.caCert", clientCertPath: "conn.clientCert", clientKeyPath: "conn.clientKey" } as const)[field])}
                     rules={field !== "caCertPath" && authKind === "SASL_EXTERNAL" ? [{ required: true }] : []}
                     name={field}
                   >
                     <Input
-                      placeholder="/path/to/file.pem"
+                      placeholder={t("conn.pemPlaceholder")}
                       addonAfter={<FolderOpenOutlined onClick={() => pickPem(field)} style={{ cursor: "pointer" }} />}
                     />
                   </Form.Item>
@@ -312,8 +309,8 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({ initialValues, o
                 <Form.Item
                   name="skipVerify"
                   valuePropName="checked"
-                  label="Skip server certificate verification"
-                  extra={<Text type="danger" style={{ fontSize: 11 }}>Insecure — only for test servers with self-signed certificates</Text>}
+                  label={t("conn.skipVerify")}
+                  extra={<Text type="danger" style={{ fontSize: 11 }}>{t("conn.skipVerifyWarn")}</Text>}
                 >
                   <Switch />
                 </Form.Item>
@@ -329,31 +326,30 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({ initialValues, o
         defaultActiveKey={initialValues?.sshTunnel?.host ? ["ssh"] : []}
         items={[{
           key: "ssh",
-          label: "SSH tunnel",
+          label: t("conn.sshTunnel"),
           forceRender: true,
           children: (
             <>
-              <Form.Item name="sshEnabled" valuePropName="checked" label="Connect through SSH"
+              <Form.Item name="sshEnabled" valuePropName="checked" label={t("conn.sshEnable")}
                 extra={<Text type="secondary" style={{ fontSize: 11 }}>
-                  Uses the system <code>ssh</code> client with keys, ssh-agent or ~/.ssh/config (no password prompts).
-                  Host/port above are resolved from the SSH server. TLS certificates are still checked against the host above.
+                  {t("conn.sshHelp")}
                 </Text>}>
                 <Switch />
               </Form.Item>
               {sshEnabled && (
                 <>
                   <Space.Compact style={{ width: "100%" }}>
-                    <Form.Item name="sshHost" label="SSH host" style={{ flex: 1 }} rules={[{ required: true, message: "SSH host is required" }]}>
-                      <Input placeholder="jump.example.com or ~/.ssh/config alias" />
+                    <Form.Item name="sshHost" label={t("conn.sshHost")} style={{ flex: 1 }} rules={[{ required: true, message: t("conn.sshHostRequired") }]}>
+                      <Input placeholder={t("conn.sshHostPlaceholder")} />
                     </Form.Item>
-                    <Form.Item name="sshPort" label="Port" style={{ width: 100 }}>
+                    <Form.Item name="sshPort" label={t("conn.port")} style={{ width: 100 }}>
                       <InputNumber min={1} max={65535} placeholder="22" style={{ width: "100%" }} />
                     </Form.Item>
                   </Space.Compact>
-                  <Form.Item name="sshUser" label="SSH user">
-                    <Input placeholder="(default from ssh config)" />
+                  <Form.Item name="sshUser" label={t("conn.sshUser")}>
+                    <Input placeholder={t("conn.sshUserPlaceholder")} />
                   </Form.Item>
-                  <Form.Item name="sshKey" label="Identity file (optional)">
+                  <Form.Item name="sshKey" label={t("conn.sshKey")}>
                     <Input placeholder="~/.ssh/id_ed25519"
                       addonAfter={<FolderOpenOutlined onClick={pickKey} style={{ cursor: "pointer" }} />} />
                   </Form.Item>
@@ -364,7 +360,7 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({ initialValues, o
         }]}
       />
 
-      <Form.Item name="timeoutSecs" label="Timeout (seconds)">
+      <Form.Item name="timeoutSecs" label={t("conn.timeout")}>
         <InputNumber min={3} max={120} />
       </Form.Item>
 
@@ -374,13 +370,12 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({ initialValues, o
         label={
           <span>
             <LockOutlined style={{ marginRight: 6, color: "#722ed1" }} />
-            Read-only (write-protected)
+            {t("conn.readOnly")}
           </span>
         }
         extra={
           <Text type="secondary" style={{ fontSize: 11 }}>
-            Blocks all write operations. Can be temporarily unlocked from the toolbar.
-            Useful for production environments.
+            {t("conn.readOnlyHelp")}
           </Text>
         }
       >
@@ -390,9 +385,9 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({ initialValues, o
       <Form.Item>
         <Space>
           <Button type="primary" icon={<ApiOutlined />} loading={loading} onClick={handleConnect}>
-            Connect
+            {t("common.connect")}
           </Button>
-          <Button onClick={handleSave}>Save Profile</Button>
+          <Button onClick={handleSave}>{t("conn.saveProfile")}</Button>
         </Space>
       </Form.Item>
     </Form>
@@ -414,6 +409,7 @@ const ConnectionDialog: React.FC = () => {
     setShowConnectionDialog,
   } = useAppStore();
 
+  const t = useT();
   const [editingProfile, setEditingProfile] = useState<ConnectionProfile | undefined>(undefined);
   const [activeTab, setActiveTab] = useState<string>("new");
   const [tabInitialized, setTabInitialized] = useState(false);
@@ -432,13 +428,13 @@ const ConnectionDialog: React.FC = () => {
 
   const profileColumns = [
     {
-      title: "Name",
+      title: t("conn.colName"),
       dataIndex: "name",
       key: "name",
       render: (text: string, record: ConnectionProfile) => (
         <span>
           {record.readOnly && (
-            <Tooltip title="Read-only profile">
+            <Tooltip title={t("conn.readOnlyProfile")}>
               <LockOutlined style={{ color: "#722ed1", marginRight: 6, fontSize: 11 }} />
             </Tooltip>
           )}
@@ -447,13 +443,13 @@ const ConnectionDialog: React.FC = () => {
       ),
     },
     {
-      title: "Host",
+      title: t("conn.colHost"),
       render: (_: unknown, r: ConnectionProfile) => (
         <Text type="secondary" style={{ fontSize: 12 }}>{r.host}:{r.port}</Text>
       ),
     },
     {
-      title: "Type",
+      title: t("conn.colType"),
       dataIndex: "connectionType",
       key: "connectionType",
       render: (t: string) => <Text type="secondary" style={{ fontSize: 12 }}>{t}</Text>,
@@ -464,7 +460,7 @@ const ConnectionDialog: React.FC = () => {
       width: 150,
       render: (_: unknown, record: ConnectionProfile) => (
         <Space>
-          <Tooltip title="Connect">
+          <Tooltip title={t("common.connect")}>
             <Button
               type="primary"
               size="small"
@@ -472,22 +468,22 @@ const ConnectionDialog: React.FC = () => {
               onClick={() => connectToServer(record)}
               loading={connecting}
             >
-              Connect
+              {t("common.connect")}
             </Button>
           </Tooltip>
-          <Tooltip title="Edit profile">
+          <Tooltip title={t("conn.editProfile")}>
             <Button
               size="small"
               icon={<EditOutlined />}
               onClick={() => setEditingProfile(record)}
             />
           </Tooltip>
-          <Tooltip title="Delete profile">
+          <Tooltip title={t("conn.deleteProfile")}>
             <Popconfirm
-              title="Delete this profile?"
-              okText="Delete"
+              title={t("conn.deleteConfirm")}
+              okText={t("common.delete")}
               okType="danger"
-              cancelText="Cancel"
+              cancelText={t("common.cancel")}
               onConfirm={() => removeProfile(record.id)}
             >
               <Button size="small" danger icon={<DeleteOutlined />} />
@@ -503,7 +499,7 @@ const ConnectionDialog: React.FC = () => {
       key: "new",
       label: (
         <span>
-          <PlusOutlined /> New Connection
+          <PlusOutlined /> {t("conn.newConnection")}
         </span>
       ),
       children: (
@@ -516,15 +512,15 @@ const ConnectionDialog: React.FC = () => {
     },
     {
       key: "profiles",
-      label: `Saved Profiles (${profiles.length})`,
+      label: t("conn.savedProfiles", { count: profiles.length }),
       children: editingProfile ? (
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16 }}>
             <Button size="small" icon={<EditOutlined />} onClick={() => setEditingProfile(undefined)}>
-              ← Back to list
+              {t("conn.backToList")}
             </Button>
             <Text type="secondary" style={{ fontSize: 12 }}>
-              Editing: <strong>{editingProfile.name}</strong>
+              {t("conn.editing")} <strong>{editingProfile.name}</strong>
             </Text>
           </div>
           <ConnectionForm
@@ -549,7 +545,7 @@ const ConnectionDialog: React.FC = () => {
   return (
     <Modal
       open={showConnectionDialog}
-      title="Connect to LDAP Server"
+      title={t("conn.title")}
       footer={null}
       width={640}
       onCancel={() => { if (connected) setShowConnectionDialog(false); }}
@@ -559,7 +555,7 @@ const ConnectionDialog: React.FC = () => {
       {connectionError && (
         <Alert
           type="error"
-          message="Connection failed"
+          message={t("conn.failed")}
           description={connectionError}
           showIcon
           closable

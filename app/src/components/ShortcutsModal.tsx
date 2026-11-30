@@ -1,5 +1,7 @@
 import React from "react";
 import { Modal, Table, Tag, Typography } from "antd";
+import { useT } from "../i18n/useT";
+import type { MessageKey } from "../i18n";
 
 const { Text } = Typography;
 
@@ -11,24 +13,33 @@ interface Props {
 const isMac = navigator.platform.toUpperCase().includes("MAC");
 const mod = isMac ? "⌘" : "Ctrl";
 
-const shortcuts = [
-  { category: "Navigation",    key: `${mod}+1`,      action: "Switch to Browser tab"    },
-  { category: "Navigation",    key: `${mod}+2`,      action: "Switch to Search tab"     },
-  { category: "Navigation",    key: `${mod}+3`,      action: "Switch to Schema tab"     },
-  { category: "Browser",       key: `F5`,            action: "Refresh DIT tree"         },
-  { category: "General",       key: `${mod}+K`,      action: "Command palette (commands, entries, DNs, saved searches, profiles)" },
-  { category: "General",       key: `${mod}+Shift+N`, action: "New window (independent connection)" },
-  { category: "General",       key: `F1`,            action: "Open Help"                },
-  { category: "General",       key: `?`,             action: "Open keyboard shortcuts"  },
-  { category: "History",       key: `${mod}+Z`,      action: "Undo last operation"      },
-  { category: "History",       key: `${mod}+H`,      action: "Open operation history"   },
-  { category: "Entry",         key: `${mod}+E`,      action: "Edit selected entry"      },
-  { category: "Entry",         key: `${mod}+S`,      action: "Save changes (edit mode)" },
-  { category: "Entry",         key: `${mod}+N`,      action: "New entry (Browser tab)"  },
-  { category: "Entry",         key: `${mod}+C`,      action: "Copy selected entry to clipboard" },
-  { category: "Entry",         key: `${mod}+V`,      action: "Paste entry (pre-filled New Entry drawer)" },
-  { category: "Entry",         key: `Escape`,        action: "Cancel edit mode"         },
+type Cat = "Navigation" | "Browser" | "General" | "History" | "Entry";
+const shortcuts: { category: Cat; key: string; action: MessageKey }[] = [
+  { category: "Navigation", key: `${mod}+1`,       action: "shortcuts.tabBrowser" },
+  { category: "Navigation", key: `${mod}+2`,       action: "shortcuts.tabSearch" },
+  { category: "Navigation", key: `${mod}+3`,       action: "shortcuts.tabSchema" },
+  { category: "Browser",    key: `F5`,             action: "shortcuts.refresh" },
+  { category: "General",    key: `${mod}+K`,       action: "shortcuts.palette" },
+  { category: "General",    key: `${mod}+Shift+N`, action: "shortcuts.newWindow" },
+  { category: "General",    key: `F1`,             action: "shortcuts.help" },
+  { category: "General",    key: `?`,              action: "shortcuts.shortcuts" },
+  { category: "History",    key: `${mod}+Z`,       action: "shortcuts.undo" },
+  { category: "History",    key: `${mod}+H`,       action: "shortcuts.history" },
+  { category: "Entry",      key: `${mod}+E`,       action: "shortcuts.edit" },
+  { category: "Entry",      key: `${mod}+S`,       action: "shortcuts.save" },
+  { category: "Entry",      key: `${mod}+N`,       action: "shortcuts.newEntry" },
+  { category: "Entry",      key: `${mod}+C`,       action: "shortcuts.copy" },
+  { category: "Entry",      key: `${mod}+V`,       action: "shortcuts.paste" },
+  { category: "Entry",      key: `Escape`,         action: "shortcuts.cancelEdit" },
 ];
+
+const CATEGORY_KEYS: Record<Cat, MessageKey> = {
+  Navigation: "shortcuts.catNavigation",
+  Browser:    "shortcuts.catBrowser",
+  General:    "shortcuts.catGeneral",
+  History:    "shortcuts.catHistory",
+  Entry:      "shortcuts.catEntry",
+};
 
 const CATEGORY_COLORS: Record<string, string> = {
   Navigation: "blue",
@@ -38,10 +49,12 @@ const CATEGORY_COLORS: Record<string, string> = {
   Entry:      "orange",
 };
 
-const ShortcutsModal: React.FC<Props> = ({ open, onClose }) => (
+const ShortcutsModal: React.FC<Props> = ({ open, onClose }) => {
+  const t = useT();
+  return (
   <Modal
     open={open}
-    title="⌨️ Keyboard Shortcuts"
+    title={t("shortcuts.title")}
     onCancel={onClose}
     footer={null}
     width={500}
@@ -53,13 +66,13 @@ const ShortcutsModal: React.FC<Props> = ({ open, onClose }) => (
       pagination={false}
       columns={[
         {
-          title: "Category",
+          title: t("shortcuts.category"),
           dataIndex: "category",
           width: 110,
-          render: (c: string) => <Tag color={CATEGORY_COLORS[c] ?? "default"}>{c}</Tag>,
+          render: (c: Cat) => <Tag color={CATEGORY_COLORS[c] ?? "default"}>{t(CATEGORY_KEYS[c])}</Tag>,
         },
         {
-          title: "Shortcut",
+          title: t("shortcuts.shortcut"),
           dataIndex: "key",
           width: 140,
           render: (k: string) => (
@@ -67,13 +80,14 @@ const ShortcutsModal: React.FC<Props> = ({ open, onClose }) => (
           ),
         },
         {
-          title: "Action",
+          title: t("shortcuts.action"),
           dataIndex: "action",
-          render: (a: string) => <Text style={{ fontSize: 12 }}>{a}</Text>,
+          render: (a: MessageKey) => <Text style={{ fontSize: 12 }}>{t(a)}</Text>,
         },
       ]}
     />
   </Modal>
-);
+  );
+};
 
 export default ShortcutsModal;

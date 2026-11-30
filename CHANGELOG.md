@@ -12,6 +12,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - When editing a saved profile the password field may be left blank to keep the stored password
 
 ### Added
+- UI language setting (English / Norsk bokmål, "Auto" follows the system locale): toolbar, settings, command palette, connection dialog, shortcuts, live updates and update notifications are translated; antd components use the matching locale
 - In-app updates (`tauri-plugin-updater`): optional startup check, "Check for updates" in settings and the command palette, signed download with progress and restart; disabled until a signing public key is configured, CI produces updater bundles only when the signing secret exists
 - SSH tunnel per profile: spawns the system `ssh -N -L` (key/agent auth, `accept-new` host keys), closes it with the connection; TLS certificates are still verified against the real LDAP host name
 - Live updates: optional polling of `modifyTimestamp` (`whenChanged` on AD) under the active base; toolbar badge lists entries changed by others and the entry view warns when the open entry changes on the server

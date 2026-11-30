@@ -83,6 +83,10 @@ Write operations (`modifyEntry`, `deleteEntry`, `addEntry`, `renameEntry`, `modi
 - Reconnect: exponential backoff `[2,4,8,16,30,30,...]` seconds, 10 max attempts
 - `isConnectionError()` in `store/connection.ts` lists all known disconnect error strings (including Norwegian "ikke tilkoblet" patterns and LDAP error codes 81/91)
 
+## UI Strings (i18n)
+
+User-facing strings go through `const t = useT()` from `app/src/i18n/useT.ts`. Add the key to `i18n/en.ts` first (it defines `MessageKey`), then to `i18n/nb.ts`; the tests fail if `nb` is missing a key or uses different `{placeholders}`. Language is the persisted `language` setting (`auto` follows the OS locale).
+
 ## Key Files
 
 | File | Purpose |
@@ -98,4 +102,7 @@ Write operations (`modifyEntry`, `deleteEntry`, `addEntry`, `renameEntry`, `modi
 | `app/src/store/appStore.ts` | Composes the Zustand slices into `useAppStore` |
 | `app/src/store/slices/` | Store slices (connection, entry, search, schema, undo, ui) |
 | `app/src/store/persistence.ts` | plugin-store persistence, keychain-safe profiles, `SENSITIVE_ATTRS` |
+| `crates/ldap-core/src/tunnel.rs` | SSH tunnel (system `ssh -L`) used by `LdapClient::connect` |
+| `app/src-tauri/src/updater.rs` | Updater commands; disabled while `plugins.updater.pubkey` is empty |
+| `app/src/i18n/` | UI strings: `en.ts` (source keys), `nb.ts`, `useT()` hook |
 

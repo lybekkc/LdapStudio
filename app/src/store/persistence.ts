@@ -1,4 +1,5 @@
 import { Store } from "@tauri-apps/plugin-store";
+import type { LangSetting } from "../i18n";
 import type { ConnectionProfile, SavedSearch, UndoRecord } from "../types";
 import * as api from "../api/commands";
 import type { EntryTemplate } from "../utils/entryTemplates";
@@ -53,6 +54,7 @@ export interface PersistedSettings {
   lastImportDir: string;
   dateFormat: string;
   autoUpdateCheck: boolean;
+  language: LangSetting;
 }
 
 export async function getStore(): Promise<Store> {
@@ -132,6 +134,7 @@ export async function loadPersistedSettings(): Promise<PersistedSettings> {
     lastImportDir:    s.lastImportDir    ?? "",
     dateFormat:       s.dateFormat       ?? DEFAULT_DATE_FORMAT,
     autoUpdateCheck:  s.autoUpdateCheck  ?? true,
+    language:         s.language         ?? "auto",
   };
 }
 
@@ -141,7 +144,7 @@ export function settingsOf(s: PersistedSettings): PersistedSettings {
     pageSize: s.pageSize, showOcBrowser: s.showOcBrowser, showOcSearch: s.showOcSearch,
     browserSplitSize: s.browserSplitSize, searchSplitSize: s.searchSplitSize,
     lastExportDir: s.lastExportDir, lastImportDir: s.lastImportDir, dateFormat: s.dateFormat,
-    autoUpdateCheck: s.autoUpdateCheck,
+    autoUpdateCheck: s.autoUpdateCheck, language: s.language,
   };
 }
 

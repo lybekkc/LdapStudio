@@ -1,4 +1,5 @@
 import type { AppTab, LogTab, ModLogEntry, SearchLogEntry } from "../../types";
+import type { LangSetting } from "../../i18n";
 import * as api from "../../api/commands";
 import { DEFAULT_DATE_FORMAT, persistSettings, settingsOf } from "../persistence";
 import type { SliceCreator } from "./types";
@@ -22,6 +23,8 @@ export interface UiSlice {
   setShowOcSearch: (v: boolean) => Promise<void>;
   setDateFormat: (fmt: string) => void;
   setAutoUpdateCheck: (on: boolean) => void;
+  language: LangSetting;
+  setLanguage: (lang: LangSetting) => void;
   browserSplitSize: number;
   searchSplitSize: number;
   setBrowserSplitSize: (size: number) => Promise<void>;
@@ -56,6 +59,7 @@ export const createUiSlice: SliceCreator<UiSlice> = (set, get) => ({
   showOcSearch: true,
   dateFormat: DEFAULT_DATE_FORMAT,
   autoUpdateCheck: true,
+  language: "auto",
   browserSplitSize: 300,
   searchSplitSize: 360,
   lastExportDir: "",
@@ -114,6 +118,11 @@ export const createUiSlice: SliceCreator<UiSlice> = (set, get) => ({
 
   setAutoUpdateCheck: (on) => {
     set({ autoUpdateCheck: on });
+    void persistSettings(settingsOf(get()));
+  },
+
+  setLanguage: (lang) => {
+    set({ language: lang });
     void persistSettings(settingsOf(get()));
   },
 

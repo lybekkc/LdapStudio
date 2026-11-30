@@ -13,6 +13,7 @@ import * as api from "../api/commands";
 import { fuzzyScore } from "../utils/fuzzy";
 import { escapeValue } from "../utils/ldapFilter";
 import type { LdapEntry } from "../types";
+import { useT } from "../i18n/useT";
 
 const { Text } = Typography;
 
@@ -43,6 +44,7 @@ const CommandPalette: React.FC = () => {
     setHistoryDrawerOpen, refreshDitTree, setWriteUnlocked,
   } = useAppStore();
 
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -101,39 +103,39 @@ const CommandPalette: React.FC = () => {
     const list: Command[] = [];
     if (connected) {
       list.push(
-        { id: "tab-browser", group: "Navigate", label: "Go to Browser", hint: isMac ? "⌘1" : "Ctrl+1", icon: <ApartmentOutlined />, run: () => setActiveTab("browser") },
-        { id: "tab-search", group: "Navigate", label: "Go to Search", hint: isMac ? "⌘2" : "Ctrl+2", icon: <SearchOutlined />, run: () => setActiveTab("search") },
-        { id: "tab-schema", group: "Navigate", label: "Go to Schema", hint: isMac ? "⌘3" : "Ctrl+3", icon: <TagsOutlined />, run: () => setActiveTab("schema") },
-        { id: "tab-compare", group: "Navigate", label: "Compare schema with another server", icon: <DiffOutlined />, run: () => setActiveTab("compare") },
+        { id: "tab-browser", group: t("palette.groupNavigate"), label: t("palette.goBrowser"), hint: isMac ? "⌘1" : "Ctrl+1", icon: <ApartmentOutlined />, run: () => setActiveTab("browser") },
+        { id: "tab-search", group: t("palette.groupNavigate"), label: t("palette.goSearch"), hint: isMac ? "⌘2" : "Ctrl+2", icon: <SearchOutlined />, run: () => setActiveTab("search") },
+        { id: "tab-schema", group: t("palette.groupNavigate"), label: t("palette.goSchema"), hint: isMac ? "⌘3" : "Ctrl+3", icon: <TagsOutlined />, run: () => setActiveTab("schema") },
+        { id: "tab-compare", group: t("palette.groupNavigate"), label: t("palette.goCompare"), icon: <DiffOutlined />, run: () => setActiveTab("compare") },
       );
       for (const s of savedSearches) {
         list.push({
-          id: `saved-${s.id}`, group: "Saved searches", label: s.name, hint: s.filter,
+          id: `saved-${s.id}`, group: t("palette.groupSaved"), label: s.name, hint: s.filter,
           icon: <StarOutlined />,
           run: () => { setActiveTab("search"); dispatchAppCommand("run-saved-search", s.id); },
         });
       }
       list.push(
-        { id: "refresh", group: "Actions", label: "Refresh directory tree", hint: "F5", icon: <ReloadOutlined />, run: () => refreshDitTree() },
-        { id: "history", group: "Actions", label: "Show undo history", hint: isMac ? "⌘H" : "Ctrl+H", icon: <HistoryOutlined />, run: () => setHistoryDrawerOpen(true) },
-        { id: "ldif-export", group: "Actions", label: "Export LDIF…", icon: <DownloadOutlined />, run: () => dispatchAppCommand("ldif-export") },
-        { id: "ldif-import", group: "Actions", label: "Import LDIF…", icon: <UploadOutlined />, run: () => dispatchAppCommand("ldif-import") },
-        { id: "check-updates", group: "Actions", label: "Check for updates", icon: <CloudDownloadOutlined />, run: () => dispatchAppCommand("check-updates") },
-        { id: "subtree-sync", group: "Actions", label: "Sync subtree with another server…", icon: <BranchesOutlined />, run: () => dispatchAppCommand("subtree-sync") },
-        { id: "server-status", group: "Actions", label: "Server status, monitor & replication…", icon: <DashboardOutlined />, run: () => dispatchAppCommand("server-status") },
-        { id: "csv-export", group: "Actions", label: "Export CSV / Excel…", icon: <TableOutlined />, run: () => dispatchAppCommand("csv-export") },
+        { id: "refresh", group: t("palette.groupActions"), label: t("palette.refresh"), hint: "F5", icon: <ReloadOutlined />, run: () => refreshDitTree() },
+        { id: "history", group: t("palette.groupActions"), label: t("palette.history"), hint: isMac ? "⌘H" : "Ctrl+H", icon: <HistoryOutlined />, run: () => setHistoryDrawerOpen(true) },
+        { id: "ldif-export", group: t("palette.groupActions"), label: t("palette.exportLdif"), icon: <DownloadOutlined />, run: () => dispatchAppCommand("ldif-export") },
+        { id: "ldif-import", group: t("palette.groupActions"), label: t("palette.importLdif"), icon: <UploadOutlined />, run: () => dispatchAppCommand("ldif-import") },
+        { id: "check-updates", group: t("palette.groupActions"), label: t("palette.checkUpdates"), icon: <CloudDownloadOutlined />, run: () => dispatchAppCommand("check-updates") },
+        { id: "subtree-sync", group: t("palette.groupActions"), label: t("palette.subtreeSync"), icon: <BranchesOutlined />, run: () => dispatchAppCommand("subtree-sync") },
+        { id: "server-status", group: t("palette.groupActions"), label: t("palette.serverStatus"), icon: <DashboardOutlined />, run: () => dispatchAppCommand("server-status") },
+        { id: "csv-export", group: t("palette.groupActions"), label: t("palette.exportCsv"), icon: <TableOutlined />, run: () => dispatchAppCommand("csv-export") },
       );
       if (activeProfile?.readOnly) {
         list.push(writeUnlocked
-          ? { id: "lock", group: "Actions", label: "Lock writes (read-only)", icon: <LockOutlined />, run: () => setWriteUnlocked(false) }
-          : { id: "unlock", group: "Actions", label: "Unlock writes for this session", icon: <UnlockOutlined />, run: () => setWriteUnlocked(true) });
+          ? { id: "lock", group: t("palette.groupActions"), label: t("palette.lock"), icon: <LockOutlined />, run: () => setWriteUnlocked(false) }
+          : { id: "unlock", group: t("palette.groupActions"), label: t("palette.unlock"), icon: <UnlockOutlined />, run: () => setWriteUnlocked(true) });
       }
-      list.push({ id: "disconnect", group: "Connection", label: "Disconnect", icon: <DisconnectOutlined />, run: () => disconnectFromServer() });
+      list.push({ id: "disconnect", group: t("palette.groupConnection"), label: t("common.disconnect"), icon: <DisconnectOutlined />, run: () => disconnectFromServer() });
     }
     for (const p of profiles) {
       if (connected && p.id === activeProfile?.id) continue;
       list.push({
-        id: `profile-${p.id}`, group: "Connection", label: `Connect to ${p.name}`,
+        id: `profile-${p.id}`, group: t("palette.groupConnection"), label: t("palette.connectTo", { name: p.name }),
         hint: `${p.host}:${p.port}`, icon: <ApiOutlined />,
         run: async () => {
           try { await connectToServer(p); } catch (e) { message.error(String(e)); }
@@ -141,25 +143,25 @@ const CommandPalette: React.FC = () => {
       });
     }
     list.push(
-      { id: "new-window", group: "Application", label: "New window", hint: isMac ? "⇧⌘N" : "Ctrl+Shift+N", icon: <PlusSquareOutlined />, run: () => { void api.openNewWindow(); } },
-      { id: "settings", group: "Application", label: "Settings", icon: <SettingOutlined />, run: () => dispatchAppCommand("settings") },
-      { id: "shortcuts", group: "Application", label: "Keyboard shortcuts", hint: "?", icon: <QuestionCircleOutlined />, run: () => dispatchAppCommand("shortcuts") },
-      { id: "help", group: "Application", label: "Help", hint: "F1", icon: <QuestionCircleOutlined />, run: () => dispatchAppCommand("help") },
+      { id: "new-window", group: t("palette.groupApp"), label: t("palette.newWindow"), hint: isMac ? "⇧⌘N" : "Ctrl+Shift+N", icon: <PlusSquareOutlined />, run: () => { void api.openNewWindow(); } },
+      { id: "settings", group: t("palette.groupApp"), label: t("common.settings"), icon: <SettingOutlined />, run: () => dispatchAppCommand("settings") },
+      { id: "shortcuts", group: t("palette.groupApp"), label: t("palette.shortcuts"), hint: "?", icon: <QuestionCircleOutlined />, run: () => dispatchAppCommand("shortcuts") },
+      { id: "help", group: t("palette.groupApp"), label: t("common.help"), hint: "F1", icon: <QuestionCircleOutlined />, run: () => dispatchAppCommand("help") },
     );
     return list;
   }, [connected, profiles, activeProfile, savedSearches, writeUnlocked, setActiveTab,
-      refreshDitTree, setHistoryDrawerOpen, setWriteUnlocked, disconnectFromServer, connectToServer, message]);
+      refreshDitTree, setHistoryDrawerOpen, setWriteUnlocked, disconnectFromServer, connectToServer, message, t]);
 
   const items = useMemo<Command[]>(() => {
     const q = query.trim();
     const out: Command[] = [];
     if (connected && looksLikeDn(q)) {
-      out.push({ id: "goto-dn", group: "Entries", label: q, hint: "Open DN", icon: <AimOutlined />, run: () => goToDn(q) });
+      out.push({ id: "goto-dn", group: t("palette.groupEntries"), label: q, hint: t("palette.openDn"), icon: <AimOutlined />, run: () => goToDn(q) });
     }
     for (const e of hits) {
       const name = e.attributes.find((a) => /^(displayName|cn)$/i.test(a.name))?.values[0];
       out.push({
-        id: `dn-${e.dn}`, group: "Entries", label: name ?? e.dn.split(",")[0], hint: e.dn,
+        id: `dn-${e.dn}`, group: t("palette.groupEntries"), label: name ?? e.dn.split(",")[0], hint: e.dn,
         icon: <FileTextOutlined />, run: () => goToDn(e.dn),
       });
     }
@@ -169,7 +171,7 @@ const CommandPalette: React.FC = () => {
     if (q) scored.sort((a, b) => b.s! - a.s!);
     return [...scored.map((x) => x.c), ...out];
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [commands, hits, query, connected]);
+  }, [commands, hits, query, connected, t]);
 
   useEffect(() => { setActive(0); }, [query]);
   useEffect(() => {
@@ -205,7 +207,7 @@ const CommandPalette: React.FC = () => {
         ref={inputRef}
         size="large"
         variant="borderless"
-        placeholder={connected ? "Type a command, an entry name or a DN…" : "Type a command or profile name…"}
+        placeholder={connected ? t("palette.placeholderConnected") : t("palette.placeholder")}
         prefix={<SearchOutlined style={{ color: "#999" }} />}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
@@ -214,7 +216,7 @@ const CommandPalette: React.FC = () => {
       />
       <div ref={listRef} style={{ maxHeight: 400, overflowY: "auto", padding: "4px 0" }}>
         {items.length === 0 && (
-          <Text type="secondary" style={{ display: "block", padding: 16, textAlign: "center" }}>No matches</Text>
+          <Text type="secondary" style={{ display: "block", padding: 16, textAlign: "center" }}>{t("palette.noMatches")}</Text>
         )}
         {items.map((c, idx) => {
           const header = c.group !== lastGroup ? c.group : null;
