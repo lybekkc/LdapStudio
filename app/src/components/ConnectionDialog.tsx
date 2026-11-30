@@ -37,6 +37,11 @@ interface FormValues {
   clientCertPath?: string;
   clientKeyPath?: string;
   skipVerify?: boolean;
+  sshEnabled?: boolean;
+  sshHost?: string;
+  sshPort?: number;
+  sshUser?: string;
+  sshKey?: string;
   baseDn?: string;
   timeoutSecs: number;
   readOnly: boolean;
@@ -74,6 +79,9 @@ function formToProfile(values: FormValues, id?: string): ConnectionProfile {
       clientKeyPath: values.clientKeyPath?.trim() || null,
       skipVerify: !!values.skipVerify,
     },
+    sshTunnel: values.sshEnabled && values.sshHost?.trim()
+      ? { host: values.sshHost.trim(), port: values.sshPort || 22, user: values.sshUser?.trim() ?? "", identityFile: values.sshKey?.trim() || null }
+      : null,
   };
 }
 
@@ -91,6 +99,11 @@ function profileToForm(p: ConnectionProfile): FormValues {
     clientCertPath: p.tls?.clientCertPath ?? "",
     clientKeyPath: p.tls?.clientKeyPath ?? "",
     skipVerify: p.tls?.skipVerify ?? false,
+    sshEnabled: !!p.sshTunnel?.host,
+    sshHost: p.sshTunnel?.host ?? "",
+    sshPort: p.sshTunnel?.port ?? 22,
+    sshUser: p.sshTunnel?.user ?? "",
+    sshKey: p.sshTunnel?.identityFile ?? "",
   };
   if (p.auth.kind === "SIMPLE_BIND") {
     return { ...base, authKind: "SIMPLE_BIND", bindDn: p.auth.bind_dn, password: p.auth.password };
@@ -119,6 +132,12 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({ initialValues, o
     api.platformCapabilities().then((c) => setGssapiSupported(c.gssapi)).catch(() => {});
   }, []);
   const isTls = connectionType === "LDAPS" || connectionType === "START_TLS";
+  const sshEnabled = Form.useWatch("sshEnabled", form);
+
+  const pickKey = async () => {
+    const path = await dialogOpen({ multiple: false });
+    if (typeof path === "string") form.setFieldValue("sshKey", path);
+  };
 
   const pickPem = async (field: "caCertPath" | "clientCertPath" | "clientKeyPath") => {
     const path = await dialogOpen({ multiple: false, filters: [{ name: "PEM", extensions: ["pem", "crt", "cer", "key"] }] });
@@ -303,6 +322,47 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({ initialValues, o
           }]}
         />
       )}
+
+      <Collapse
+        size="small"
+        style={{ marginBottom: 16 }}
+        defaultActiveKey={initialValues?.sshTunnel?.host ? ["ssh"] : []}
+        items={[{
+          key: "ssh",
+          label: "SSH tunnel",
+          forceRender: true,
+          children: (
+            <>
+              <Form.Item name="sshEnabled" valuePropName="checked" label="Connect through SSH"
+                extra={<Text type="secondary" style={{ fontSize: 11 }}>
+                  Uses the system <code>ssh</code> client with keys, ssh-agent or ~/.ssh/config (no password prompts).
+                  Host/port above are resolved from the SSH server. TLS certificates are still checked against the host above.
+                </Text>}>
+                <Switch />
+              </Form.Item>
+              {sshEnabled && (
+                <>
+                  <Space.Compact style={{ width: "100%" }}>
+                    <Form.Item name="sshHost" label="SSH host" style={{ flex: 1 }} rules={[{ required: true, message: "SSH host is required" }]}>
+                      <Input placeholder="jump.example.com or ~/.ssh/config alias" />
+                    </Form.Item>
+                    <Form.Item name="sshPort" label="Port" style={{ width: 100 }}>
+                      <InputNumber min={1} max={65535} placeholder="22" style={{ width: "100%" }} />
+                    </Form.Item>
+                  </Space.Compact>
+                  <Form.Item name="sshUser" label="SSH user">
+                    <Input placeholder="(default from ssh config)" />
+                  </Form.Item>
+                  <Form.Item name="sshKey" label="Identity file (optional)">
+                    <Input placeholder="~/.ssh/id_ed25519"
+                      addonAfter={<FolderOpenOutlined onClick={pickKey} style={{ cursor: "pointer" }} />} />
+                  </Form.Item>
+                </>
+              )}
+            </>
+          ),
+        }]}
+      />
 
       <Form.Item name="timeoutSecs" label="Timeout (seconds)">
         <InputNumber min={3} max={120} />

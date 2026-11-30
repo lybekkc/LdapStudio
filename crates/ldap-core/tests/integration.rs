@@ -184,3 +184,36 @@ async fn wrong_password_is_rejected() {
     }
     assert!(LdapClient::connect(&p).await.is_err());
 }
+
+/// Connects through an SSH port forward. Needs `LDAP_TEST_SSH_HOST` (+ `_PORT`, `_USER`,
+/// `_KEY`) and `LDAP_TEST_SSH_TARGET` = LDAP host:port as seen from the SSH server.
+#[tokio::test]
+async fn ssh_tunnel_connect() {
+    let mut p = require_server!();
+    let Ok(ssh_host) = std::env::var("LDAP_TEST_SSH_HOST") else {
+        eprintln!("LDAP_TEST_SSH_HOST not set – skipping");
+        return;
+    };
+    let env = |k: &str| std::env::var(k).ok();
+    let target = env("LDAP_TEST_SSH_TARGET").unwrap_or_else(|| "localhost:389".into());
+    let (th, tp) = target.rsplit_once(':').unwrap();
+    p.host = th.into();
+    p.port = tp.parse().unwrap();
+    p.ssh_tunnel = Some(SshTunnelConfig {
+        host: ssh_host,
+        port: env("LDAP_TEST_SSH_PORT").map_or(22, |v| v.parse().unwrap()),
+        user: env("LDAP_TEST_SSH_USER").unwrap_or_default(),
+        identity_file: env("LDAP_TEST_SSH_KEY"),
+    });
+
+    let mut c = LdapClient::connect(&p).await.expect("connect via tunnel");
+    c.ping().await.unwrap();
+    assert!(!c.get_entry(&p.base_dn.clone().unwrap()).await.unwrap().dn.is_empty());
+    drop(c);
+
+    // Wrong key → clean error, not a hang.
+    p.ssh_tunnel.as_mut().unwrap().identity_file = Some("/nonexistent/key".into());
+    p.ssh_tunnel.as_mut().unwrap().user = "nobody".into();
+    let err = LdapClient::connect(&p).await.err().expect("must fail");
+    assert!(err.to_string().contains("SSH tunnel"), "{err}");
+}

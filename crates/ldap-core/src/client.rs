@@ -21,14 +21,18 @@ const OPERATIONAL_ATTRS: &[&str] = &[
     "numSubordinates", "structuralObjectClass",
 ];
 
-fn build_ldap_url(profile: &ConnectionProfile) -> String {
+fn build_ldap_url(profile: &ConnectionProfile, tunnel_port: Option<u16>) -> String {
+    let (host, port) = match tunnel_port {
+        Some(p) => ("127.0.0.1", p),
+        None    => (profile.host.as_str(), profile.port),
+    };
     match profile.connection_type {
-        ConnectionType::Ldaps => format!("ldaps://{}:{}", profile.host, profile.port),
-        _                     => format!("ldap://{}:{}", profile.host, profile.port),
+        ConnectionType::Ldaps => format!("ldaps://{host}:{port}"),
+        _                     => format!("ldap://{host}:{port}"),
     }
 }
 
-fn ldap_settings(profile: &ConnectionProfile) -> Result<LdapConnSettings, LdapError> {
+fn ldap_settings(profile: &ConnectionProfile, tunnelled: bool) -> Result<LdapConnSettings, LdapError> {
     let mut s = LdapConnSettings::new()
         .set_conn_timeout(Duration::from_secs(profile.timeout_secs));
 
@@ -36,7 +40,8 @@ fn ldap_settings(profile: &ConnectionProfile) -> Result<LdapConnSettings, LdapEr
     if profile.connection_type == ConnectionType::StartTls {
         s = s.set_starttls(true);
     }
-    match crate::tls::build_client_config(&profile.tls)? {
+    let verify_name = tunnelled.then_some(profile.host.as_str());
+    match crate::tls::build_client_config_for(&profile.tls, verify_name)? {
         Some(cfg) => s = s.set_config(cfg),
         // Default ldap3 config: OS trust store, optional no-verify
         None => s = s.set_no_tls_verify(profile.tls.skip_verify),
@@ -53,13 +58,19 @@ pub struct LdapClient {
     pub page_cookie: Vec<u8>,
     pub page_num: u32,
     pub page_total: usize,
+    /// Keeps the SSH port forward alive for as long as the client lives
+    _tunnel: Option<crate::tunnel::SshTunnel>,
 }
 
 impl LdapClient {
     /// Connect, bind, auto-detect base DN, and return a ready client.
     pub async fn connect(profile: &ConnectionProfile) -> Result<Self, LdapError> {
-        let url      = build_ldap_url(profile);
-        let settings = ldap_settings(profile)?;
+        let tunnel = match profile.ssh_tunnel.as_ref().filter(|t| !t.host.trim().is_empty()) {
+            Some(cfg) => Some(crate::tunnel::SshTunnel::open(cfg, &profile.host, profile.port, profile.timeout_secs).await?),
+            None => None,
+        };
+        let url      = build_ldap_url(profile, tunnel.as_ref().map(|t| t.local_port));
+        let settings = ldap_settings(profile, tunnel.is_some())?;
 
         tracing::info!("Connecting to {}", url);
 
@@ -109,7 +120,7 @@ impl LdapClient {
         // Read rootDSE
         let server_info = Self::read_root_dse(&mut ldap, profile).await?;
 
-        Ok(Self { ldap, server_info, page_cookie: vec![], page_num: 0, page_total: 0 })
+        Ok(Self { ldap, server_info, page_cookie: vec![], page_num: 0, page_total: 0, _tunnel: tunnel })
     }
 
     async fn read_root_dse(

@@ -21,7 +21,29 @@ pub struct ConnectionProfile {
     pub read_only: bool,
     #[serde(default)]
     pub tls: TlsOptions,
+    /// Reach the LDAP server through `ssh -L` (host/port are then resolved on the SSH host)
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
+    pub ssh_tunnel: Option<SshTunnelConfig>,
 }
+
+/// SSH jump host used to forward a local port to the LDAP server. Authentication is
+/// key/agent based only (BatchMode); passwords are never sent to `ssh`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct SshTunnelConfig {
+    pub host: String,
+    #[serde(default = "default_ssh_port")]
+    pub port: u16,
+    #[serde(default)]
+    pub user: String,
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
+    pub identity_file: Option<String>,
+}
+
+fn default_ssh_port() -> u16 { 22 }
 
 /// Optional TLS settings. With everything unset the OS trust store is used.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -58,6 +80,7 @@ impl Default for ConnectionProfile {
             timeout_secs: 15,
             read_only: false,
             tls: TlsOptions::default(),
+            ssh_tunnel: None,
         }
     }
 }

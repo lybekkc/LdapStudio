@@ -61,6 +61,7 @@
 
 ### Connection
 - LDAP / LDAPS / StartTLS
+- SSH tunnel via the system OpenSSH client (`ssh -L`, key/agent auth; built into macOS, Linux and Windows 10+)
 - Simple Bind, SASL PLAIN, Anonymous
 - **Connection profiles** stored locally (encrypted app data)
 - **Read-only mode** per profile — unlock temporarily as needed
