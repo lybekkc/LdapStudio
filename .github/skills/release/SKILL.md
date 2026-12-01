@@ -31,7 +31,7 @@ A tag `vX.Y.Z` pushed to `main` triggers `.github/workflows/build.yml` (tauri-ac
    ```
 
 6. **Watch CI.** Run `gh run list --workflow build.yml --limit 1`, then `gh run watch <id> --exit-status`. A full build takes about 15–25 minutes.
-   Done when: the run succeeds. If a platform fails, read the log with `gh run view <id> --log-failed`, fix, and re-tag (delete the tag locally and remotely, then tag the fix commit).
+   Done when: the run succeeds. If a platform fails, read the log with `gh run view <id> --log-failed`, fix, and re-tag: `gh release delete vX.Y.Z --yes` (the half-built draft), delete the tag locally and remotely, then tag the fix commit.
 
 7. **Verify assets.** The draft's tag shows as `untagged-…` until it is published, so find it with `gh release list`. Expected assets:
    - `.dmg` and `.app.tar.gz` (aarch64)
