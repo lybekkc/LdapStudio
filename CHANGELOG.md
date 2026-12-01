@@ -7,6 +7,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-01
+
 ### Security
 - **Profile passwords moved to the OS credential store** — macOS Keychain, Windows Credential Manager and Linux Secret Service. Passwords are no longer written to `profiles.json`; existing plaintext passwords are migrated automatically on startup. Falls back to the old behaviour if no credential store is available
 - When editing a saved profile the password field may be left blank to keep the stored password
