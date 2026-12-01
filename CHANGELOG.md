@@ -7,6 +7,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-01
+
 ### Security
 - Resolved all open Dependabot alerts:
   - **ldap3 0.12 / rustls 0.23.** Replaces rustls 0.21, ring 0.16 and rustls-webpki 0.101, which had known vulnerabilities. Uses the `ring` crypto provider.
