@@ -7,6 +7,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Security
+- Resolved all open Dependabot alerts:
+  - **ldap3 0.12 / rustls 0.23.** Replaces rustls 0.21, ring 0.16 and rustls-webpki 0.101, which had known vulnerabilities. Uses the `ring` crypto provider.
+  - **Updater no longer pulls in the vulnerable `zip` crate.** Its zip feature is unused with v2 updater artifacts.
+  - **tauri 2.13** (gtk 0.19 / glib 0.22) via `cargo update`.
+  - **vite 8.4, vitest 4.1 and refreshed transitive npm packages** (tinypool, postcss, browserslist and others).
+  - **xlsx 0.20.3** from the official SheetJS CDN, because npm has no patched release.
+
 ## [0.12.0] - 2026-12-01
 
 ### Security

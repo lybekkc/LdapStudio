@@ -12,7 +12,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 ldap-core          = { path = "../../crates/ldap-core" }
-ldap3              = { version = "0.11", default-features = false, features = ["tls-rustls"] }
+ldap3              = { version = "0.12", default-features = false, features = ["tls-rustls-ring"] }
 tauri              = { version = "2", features = [] }
 tauri-plugin-store  = "2"
 tauri-plugin-dialog = "2"
@@ -26,7 +26,7 @@ tracing            = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 # macOS Keychain, Windows Credential Manager, Linux Secret Service (D-Bus vendored → no extra system packages)
 keyring            = { version = "3.6", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust", "vendored"] }
-tauri-plugin-updater = "2"
+tauri-plugin-updater = { version = "2", default-features = false, features = ["rustls-tls", "system-proxy"] }  # no "zip": v2 updater artifacts (raw .exe/.msi/AppImage) need no zip extraction
 
 [lints]
 workspace = true
