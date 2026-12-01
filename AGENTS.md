@@ -33,7 +33,7 @@ LDAP_TEST_HOST=localhost LDAP_TEST_PORT=3890 cargo test -p ldap-core --test inte
 
 **Logging**: Tauri backend emits `tracing` logs. Default filter: `ldap_studio_app=debug,ldap_core=debug`. Override with `RUST_LOG` env var.
 
-**Releasing**: Use `release.sh` at repo root — bumps version, tags, and pushes.
+**Releasing**: Follow the `release` skill (`.github/skills/release/SKILL.md`). `release.sh` at repo root is the interactive, macOS-only equivalent for humans.
 
 ## Adding a Tauri Command (Critical Pattern)
 
